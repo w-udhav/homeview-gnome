@@ -25,26 +25,37 @@ export class NowPlaying extends BentoTile {
     }
 
     _btn(icon, cmd, big = false) {
-        return iconButton(icon, `hv-btn-plain ${big ? 'hv-btn-big' : ''}`, () => this.send({t: 'media', cmd}));
+        const names = {previous: 'Previous track', play_pause: 'Play or pause', next: 'Next track'};
+        return iconButton(icon, `hv-btn-plain ${big ? 'hv-btn-big' : ''}`, () => this.send({t: 'media', cmd}), names[cmd] ?? cmd);
     }
 
+    // The visible bar is 4px, but the control people click is 28px tall.
     _scrubber() {
-        const track = new St.Widget({style_class: 'hv-scrub', reactive: true, x_expand: true});
+        const hit = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            style_class: 'hv-scrub-hit',
+            reactive: true,
+            x_expand: true,
+            accessible_name: 'Seek',
+        });
+        hit.set_height(28);
+        const track = new St.Widget({style_class: 'hv-scrub', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const fill = new St.Widget({style_class: 'hv-scrub-fill'});
         track.add_child(fill);
+        hit.add_child(track);
         track.connect('notify::width', () => this._layoutScrub());
-        track.connect('button-press-event', (actor, ev) => {
+        hit.connect('button-press-event', (actor, ev) => {
             if (this._len <= 0)
                 return Clutter.EVENT_PROPAGATE;
             const [x] = ev.get_coords();
-            const [ax] = actor.get_transformed_position();
-            const frac = Math.min(1, Math.max(0, (x - ax) / actor.width));
+            const [ax] = track.get_transformed_position();
+            const frac = Math.min(1, Math.max(0, (x - ax) / track.width));
             this.send({t: 'media', cmd: `seek_to:${(frac * this._len).toFixed(1)}`});
             return Clutter.EVENT_STOP;
         });
         this._track = track;
         this._fill = fill;
-        return track;
+        return hit;
     }
 
     _layoutScrub() {
@@ -127,7 +138,7 @@ export class NowPlaying extends BentoTile {
             eq.connect('repaint', a => {
                 const [w, h] = a.get_surface_size();
                 const cr = a.get_context();
-                drawEq(cr, w, h, !!this.f?.playing, this._tint ?? [1, 1, 1], GLib.get_monotonic_time() / 1e6);
+                drawEq(cr, w, h, !!this.f?.playing && !this.theme.reduceMotion, this._tint ?? [1, 1, 1], GLib.get_monotonic_time() / 1e6);
                 cr.$dispose();
             });
             return eq;
@@ -190,6 +201,7 @@ export class NowPlaying extends BentoTile {
         this._tint = [1, 1, 1];
         if (this._play)
             this._play.child.icon_name = f.playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+            this._play.accessible_name = f.playing ? 'Pause' : 'Play';
 
         if (this._bleed && f.art_url !== this._artUrl) {
             this._artUrl = f.art_url;

@@ -6,7 +6,13 @@ export {OFFLINE_FRAME};
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export function drawFace(cr, w, h, f) {
+/** `still` (reduce motion): no blinking, gaze or breathing, and frozen glyphs. */
+export function drawFace(cr, w, h, f, {still = false} = {}) {
+    if (still) {
+        const g = {...f, eye: f.pose === 'sleep' || f.offline ? f.eye : Math.max(f.eye, 0.9), px: 0, py: 0, breathe: 0.3, bounce: 0, tilt: 0};
+        drawFaceScreen(cr, w, h, g, 0.4);
+        return;
+    }
     drawFaceScreen(cr, w, h, f, GLib.get_monotonic_time() / 1e6);
 }
 

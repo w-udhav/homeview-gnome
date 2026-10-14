@@ -48,6 +48,7 @@ export class TimerTile extends BentoTile {
             can_focus: true,
             reactive: true,
             x_expand: !compact,
+            accessible_name: 'Start timer',
             child: new St.Icon({icon_name: 'media-playback-start-symbolic', style_class: 'hv-tbtn-icon'}),
         });
         onTap(b, () => this._primaryClicked());
@@ -184,8 +185,12 @@ export class TimerTile extends BentoTile {
             this._bubble.text = idle ? (done ? 'Time’s up' : '') : t.running ? `${mins} min left` : 'Paused';
         if (this._pbtn)
             this._pbtn.child.icon_name = idle ? 'media-playback-start-symbolic' : 'media-playback-stop-symbolic';
+        if (this._pbtn)
+            this._pbtn.accessible_name = idle ? 'Start timer' : 'Stop timer';
         if (this._sbtn)
             this._sbtn.label = idle ? `${PRESETS[this._preset]} min` : '+1:00';
+        if (this._sbtn)
+            this._sbtn.accessible_name = idle ? `Timer length ${PRESETS[this._preset]} minutes, tap to change` : 'Add one minute';
         this._placeBubble();
         this._barArea?.queue_repaint();
     }

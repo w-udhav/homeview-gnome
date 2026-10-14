@@ -1,4 +1,5 @@
 // The bottom strip: four cards, icon over name. Lavender when a source is on.
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
@@ -58,6 +59,14 @@ export class Toggles extends BentoTile {
             return;
         if (this._on[id]) b.add_style_pseudo_class('checked');
         else b.remove_style_pseudo_class('checked');
+        // Announce the on/off state to screen readers.
+        try {
+            b.accessible_role = Atk.Role.TOGGLE_BUTTON;
+            if (this._on[id]) b.add_accessible_state(Atk.StateType.CHECKED);
+            else b.remove_accessible_state(Atk.StateType.CHECKED);
+        } catch (e) {
+            // accessibility bridge not available
+        }
     }
 
     update(f) {

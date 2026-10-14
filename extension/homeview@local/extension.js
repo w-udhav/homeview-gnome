@@ -31,7 +31,7 @@ class HomeviewIndicator extends PanelMenu.Button {
         this._area.connect('repaint', a => {
             const [w, h] = a.get_surface_size();
             const cr = a.get_context();
-            this._ui.drawFace(cr, w, h, this._frame);
+            this._ui.drawFace(cr, w, h, this._frame, {still: !!this._theme?.reduceMotion});
             cr.$dispose();
         });
         this.add_child(this._area);
@@ -55,9 +55,18 @@ class HomeviewIndicator extends PanelMenu.Button {
             this._ui.destroyArt();
             this._client = null;
         });
+        // Hovering only "peeks": the popup closes again when the pointer leaves.
+        // Clicking the face (or pressing Enter on it) pins the popup open, and it
+        // then closes only on Esc or a click outside, never on a timer.
+        this._peek = false;
+        this.menu.connect('open-state-changed', (_m, open) => {
+            if (!open)
+                this._peek = false;
+        });
         this.connect('enter-event', () => {
             this._cancelClose();
             if (!this.menu.isOpen) {
+                this._peek = true;
                 this._card.open(this._frame);
                 this._card.fitToScreen(Main.layoutManager.primaryMonitor.height - 90);
                 this.menu.open(false);
@@ -71,6 +80,12 @@ class HomeviewIndicator extends PanelMenu.Button {
             return Clutter.EVENT_PROPAGATE;
         });
         this.menu.actor.connect('enter-event', () => {
+            this._cancelClose();
+            return Clutter.EVENT_PROPAGATE;
+        });
+        // Using the popup (clicking anything in it) pins it open.
+        this.menu.actor.connect('button-press-event', () => {
+            this._peek = false;
             this._cancelClose();
             return Clutter.EVENT_PROPAGATE;
         });
@@ -93,7 +108,11 @@ class HomeviewIndicator extends PanelMenu.Button {
         });
         this._glass = this._ui.createGlass(this._card.actor, {radius: 34});
         this.menu.box.add_child(this._glass.root);
-        this._card.onTheme = dark => this._glass.setBrightness(dark ? 0.78 : 1.0);
+        this._card.onTheme = dark => {
+            this._glass.setBrightness(dark ? 0.6 : 1.0);
+            this._glass.setBackdropVisible(!this._theme.highContrast);
+            this._area?.queue_repaint();
+        };
         this._card.onTheme(this._theme.dark);
         this._card.open(this._frame);
     }
@@ -139,8 +158,24 @@ class HomeviewIndicator extends PanelMenu.Button {
         }
     }
 
+    vfunc_event(event) {
+        const t = event.type();
+        if (t === Clutter.EventType.BUTTON_PRESS || t === Clutter.EventType.TOUCH_BEGIN) {
+            if (this.menu.isOpen && this._peek) {
+                // Already showing from a hover: a click pins it instead of closing it.
+                this._peek = false;
+                this._cancelClose();
+                return Clutter.EVENT_STOP;
+            }
+            this._peek = false;
+        }
+        return super.vfunc_event(event);
+    }
+
     _scheduleClose() {
         this._cancelClose();
+        if (!this._peek)
+            return;
         this._hoverTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
             this._hoverTimeout = 0;
             if (!this.hover && !this.menu.actor.hover)

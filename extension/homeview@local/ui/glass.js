@@ -111,6 +111,11 @@ export function createGlass(content, {radius = 30, blur = 36, brightness = 0.8} 
             if (blurFx)
                 blurFx.brightness = b;
         },
+        /** High contrast: drop the blurred backdrop and let the card go opaque. */
+        setBackdropVisible(v) {
+            if (backdrop)
+                backdrop.visible = v;
+        },
         destroy() {
             clones = [];
         },

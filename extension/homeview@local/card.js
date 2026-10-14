@@ -37,7 +37,7 @@ export class Card {
         this._frame = OFFLINE_FRAME;
         this._layoutKey = '';
 
-        this.actor = new St.BoxLayout({vertical: true, style_class: `hv-card ${theme.cssClass}`});
+        this.actor = new St.BoxLayout({vertical: true, style_class: `hv-card ${theme.cssClass}${theme.highContrast ? ' hv-hc' : ''}`});
         this._scroll = new St.ScrollView({
             style_class: 'hv-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
@@ -74,6 +74,8 @@ export class Card {
         this.actor.remove_style_class_name('hv-dark');
         this.actor.remove_style_class_name('hv-light');
         this.actor.add_style_class_name(this._theme.cssClass);
+        if (this._theme.highContrast) this.actor.add_style_class_name('hv-hc');
+        else this.actor.remove_style_class_name('hv-hc');
         for (const t of Object.values(this.tiles)) {
             t.redraw?.();
             t._ring?.queue_repaint();

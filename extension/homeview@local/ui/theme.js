@@ -27,11 +27,26 @@ const PALETTE = {
 export class Theme {
     constructor() {
         this._s = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._a11y = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
         this._cbs = new Set();
-        this._id = this._s.connect('changed::color-scheme', () => {
+        const notify = () => {
             for (const cb of this._cbs)
                 cb(this.dark);
-        });
+        };
+        this._ids = [
+            [this._s, this._s.connect('changed::color-scheme', notify)],
+            [this._s, this._s.connect('changed::enable-animations', notify)],
+            [this._a11y, this._a11y.connect('changed::high-contrast', notify)],
+        ];
+    }
+
+    /** System "reduce motion": GNOME exposes it as enable-animations = false. */
+    get reduceMotion() {
+        return !this._s.get_boolean('enable-animations');
+    }
+
+    get highContrast() {
+        return this._a11y.get_boolean('high-contrast');
     }
 
     get dark() {
@@ -52,9 +67,9 @@ export class Theme {
     }
 
     destroy() {
-        if (this._id)
-            this._s.disconnect(this._id);
-        this._id = 0;
+        for (const [settings, id] of this._ids ?? [])
+            settings.disconnect(id);
+        this._ids = [];
         this._cbs.clear();
     }
 }

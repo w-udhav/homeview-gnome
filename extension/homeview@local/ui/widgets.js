@@ -96,12 +96,13 @@ export function onTap(actor, fn) {
     });
 }
 
-export function iconButton(iconName, cls = '', onClick = null) {
+export function iconButton(iconName, cls = '', onClick = null, name = '') {
     const b = new St.Button({
         style_class: `hv-btn ${cls}`,
         can_focus: true,
         reactive: true,
         child: new St.Icon({icon_name: iconName, style_class: 'hv-btn-icon'}),
+        accessible_name: name,
         x_align: Clutter.ActorAlign.CENTER,
         y_align: Clutter.ActorAlign.CENTER,
     });
