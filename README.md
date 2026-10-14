@@ -12,6 +12,23 @@ A pair of expressive eyes in your GNOME panel that react to what you are actuall
 
 GNOME has no layer-shell, so the UI is a thin shell extension and all logic lives in the Rust daemon.
 
+## Screenshots
+
+The popup is a bento grid. The daemon decides which tile is the big one from what you are doing right now. These were rendered in a test GNOME Shell (dark and light), with a made-up cover and sample data.
+
+| Music playing | A timer | Working |
+|---|---|---|
+| ![Now Playing with the cover filling the tile](docs/screenshots/popup-music.png) | ![Timer with a segmented progress track](docs/screenshots/popup-timer.png) | ![Focus tile with the current streak](docs/screenshots/popup-focus.png) |
+
+| An AI agent working | Light appearance |
+|---|---|
+| ![AI activity as the big tile](docs/screenshots/popup-ai.png) | ![The same popup in the light appearance](docs/screenshots/popup-light.png) |
+
+The face in the top bar changes with what you are doing. Idle, working, thinking (an AI is busy), watching, reading, scrolling, distracted, napping, celebrating, welcoming you back, listening to music, and offline:
+
+![The mascot's expressions](docs/screenshots/mascot-expressions.png)
+
+
 ## Install
 
 Needs Rust (`sudo pacman -S rustup && rustup default stable`), GNOME Shell 48–50.
