@@ -115,7 +115,7 @@ impl Store {
 
     pub fn today(&self, tokens_goal: u64) -> Value {
         let mins = |k: &str| (self.get(k) / 60.0).round() as u64;
-        let cats: BTreeMap<&str, u64> = ["work", "watch", "social", "read", "other"]
+        let cats: BTreeMap<&str, u64> = ["work", "watch", "social", "read", "play", "other"]
             .into_iter()
             .map(|c| (c, mins(&format!("cat.{c}"))))
             .collect();

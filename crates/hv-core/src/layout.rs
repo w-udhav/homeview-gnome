@@ -10,6 +10,7 @@
 //! Relevance comes from live context. The UI only applies a new layout when the
 //! popup opens, so tiles never jump under the pointer.
 
+use crate::mode::Mode;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -38,6 +39,11 @@ pub struct Inputs {
     pub working: bool,
     pub idle: bool,
     pub weather: bool,
+    pub mode: Option<Mode>,
+    /// A game is the focused window right now.
+    pub playing_game: bool,
+    /// Any time spent in games today.
+    pub play_today: bool,
 }
 
 /// Slots each component knows how to draw.
@@ -47,14 +53,28 @@ fn supports(id: &str, slot: Slot) -> bool {
         "now_playing" | "timer" | "ai" | "focus" => matches!(slot, Hero | Tall | Square | Wide),
         "day" => matches!(slot, Hero | Tall | Wide),
         "weather" => matches!(slot, Square | Wide),
+        "play" => matches!(slot, Hero | Tall | Square | Wide),
         _ => false,
+    }
+}
+
+/// How much picking a mode lifts the tiles that belong to it. Large enough to
+/// beat any context score, but a running timer (see below) still wins.
+const MODE_BOOST: u32 = 150;
+
+fn mode_tiles(m: Mode) -> &'static [&'static str] {
+    match m {
+        Mode::Listen => &["now_playing"],
+        Mode::Build => &["focus", "ai"],
+        Mode::Think => &["day"],
+        Mode::Play => &["play", "now_playing"],
     }
 }
 
 /// (id, relevance). Higher is more relevant. Absent components are omitted.
 pub fn scores(i: &Inputs) -> Vec<(&'static str, u32)> {
     let mut v = vec![
-        ("timer", if i.timer_active { 100 } else { 22 }),
+        ("timer", if i.timer_active { 400 } else { 22 }),
         ("ai", if i.ai_busy { 85 } else if i.tokens_today { 35 } else { 20 }),
         ("focus", if i.working { 70 } else { 24 }),
         ("day", if i.idle { 75 } else { 50 }),
@@ -64,6 +84,18 @@ pub fn scores(i: &Inputs) -> Vec<(&'static str, u32)> {
     }
     if i.weather {
         v.push(("weather", if i.working { 30 } else { 55 }));
+    }
+    if i.playing_game {
+        v.push(("play", 80));
+    } else if i.play_today {
+        v.push(("play", 28));
+    }
+    if let Some(m) = i.mode {
+        for (id, s) in v.iter_mut() {
+            if mode_tiles(m).contains(id) {
+                *s += MODE_BOOST;
+            }
+        }
     }
     v
 }
@@ -151,8 +183,31 @@ mod tests {
     }
 
     #[test]
+    fn each_mode_leads_with_its_tile() {
+        let base = Inputs { playing: true, has_track: true, working: true, ai_busy: true, play_today: true, ..Default::default() };
+        let hero = |mode| rank(&Inputs { mode: Some(mode), ..base.clone() })[0].id;
+        assert_eq!(hero(Mode::Listen), "now_playing");
+        assert_eq!(hero(Mode::Think), "day");
+        assert!(["focus", "ai"].contains(&hero(Mode::Build)));
+        assert!(["play", "now_playing"].contains(&hero(Mode::Play)));
+    }
+
+    #[test]
+    fn a_running_timer_still_beats_a_mode() {
+        let i = Inputs { timer_active: true, has_track: true, playing: true, mode: Some(Mode::Listen), ..Default::default() };
+        assert_eq!(rank(&i)[0].id, "timer");
+    }
+
+    #[test]
+    fn auto_mode_matches_context() {
+        let i = Inputs { working: true, ..Default::default() };
+        assert_eq!(rank(&i)[0].id, "focus");
+        assert_eq!(rank(&Inputs { mode: None, ..i }).first().map(|p| p.id), Some("focus"));
+    }
+
+    #[test]
     fn every_placement_is_supported() {
-        for bits in 0u32..256 {
+        for bits in 0u32..512 {
             let i = Inputs {
                 timer_active: bits & 1 != 0,
                 ai_busy: bits & 2 != 0,
@@ -162,6 +217,9 @@ mod tests {
                 working: bits & 32 != 0,
                 idle: bits & 64 != 0,
                 weather: bits & 128 != 0,
+                playing_game: bits & 256 != 0,
+                play_today: bits & 256 != 0,
+                mode: None,
             };
             for p in rank(&i) {
                 if p.slot != Slot::Strip {

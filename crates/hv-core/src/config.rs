@@ -24,6 +24,7 @@ pub struct Categories {
     pub watch: Vec<String>,
     pub social: Vec<String>,
     pub read: Vec<String>,
+    pub play: Vec<String>,
 }
 
 fn v(xs: &[&str]) -> Vec<String> {
@@ -44,6 +45,7 @@ impl Default for Categories {
                 "whatsapp", "telegram", "linkedin.com", "tiktok.com", "threads.net",
             ]),
             read: v(&["medium.com", "wikipedia.org", "news.ycombinator.com", "docs.", "substack.com", "evince", "okular", "zathura"]),
+            play: v(&["steam", "lutris", "heroic", "minecraft", "retroarch", "prismlauncher", "bottles", "gamescope"]),
         }
     }
 }

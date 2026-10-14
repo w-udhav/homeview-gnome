@@ -1,5 +1,6 @@
 use crate::config::Categories;
 use crate::event::{Event, LlmState};
+use crate::mode::Mode;
 use crate::timer::Timer;
 use crate::weather::{self, WeatherFrame};
 use serde::Serialize;
@@ -12,6 +13,7 @@ pub enum Category {
     Watch,
     Social,
     Read,
+    Play,
     Other,
 }
 
@@ -22,6 +24,7 @@ impl Category {
             Category::Watch => "watch",
             Category::Social => "social",
             Category::Read => "read",
+            Category::Play => "play",
             Category::Other => "other",
         }
     }
@@ -42,6 +45,8 @@ impl Classifier {
         let hit = |xs: &[String]| xs.iter().any(|x| !x.is_empty() && t.contains(&x.to_lowercase()));
         if hit(&self.cats.social) {
             Category::Social
+        } else if hit(&self.cats.play) {
+            Category::Play
         } else if hit(&self.cats.watch) {
             Category::Watch
         } else if hit(&self.cats.work) {
@@ -107,6 +112,10 @@ pub struct Context {
     pub agent_tokens: HashMap<String, u64>,
     /// (agent, how long it ran in seconds, engine time it finished)
     pub last_done: Option<(String, f64, f64)>,
+    /// A manually picked mode; None is auto.
+    pub mode: Option<Mode>,
+    /// Seconds spent in games today (aggregate, set by the daemon).
+    pub play_secs: f64,
 }
 
 impl Context {
@@ -195,6 +204,7 @@ impl Engine {
             Event::Progress { pos, len } => self.ctx.progress = (*pos, *len),
             // Commands for other parts of the daemon; nothing to learn here.
             Event::Media { .. } | Event::Toggle { .. } => {}
+            Event::Mode { mode } => self.ctx.mode = Mode::parse(mode),
             Event::Timer { action, secs } => self.ctx.timer.apply(action, *secs),
             Event::Weather { temp, code, hi, lo } => {
                 self.ctx.weather = Some(weather::frame(*temp, *code, *hi, *lo));
@@ -324,6 +334,22 @@ mod tests {
 
     fn focus(app: &str) -> Event {
         Event::Focus { app: app.into(), title: String::new() }
+    }
+
+    #[test]
+    fn games_are_play() {
+        let c = Classifier::new(Categories::default());
+        assert_eq!(c.classify("steam_app_730 Counter-Strike"), Category::Play);
+        assert_eq!(c.classify("lutris"), Category::Play);
+    }
+
+    #[test]
+    fn mode_event_sets_and_clears() {
+        let mut e = engine();
+        e.apply(&Event::Mode { mode: "build".into() }, 0.0);
+        assert_eq!(e.ctx.mode, Some(Mode::Build));
+        e.apply(&Event::Mode { mode: "auto".into() }, 1.0);
+        assert_eq!(e.ctx.mode, None);
     }
 
     #[test]

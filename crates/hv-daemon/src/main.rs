@@ -4,7 +4,7 @@ mod store;
 use chrono::{Local, Timelike};
 use hv_collectors::{llm, mpris, weather};
 use hv_core::config::{expand_home, socket_path};
-use hv_core::{Category, Classifier, Config, Engine, Event, Face, Source};
+use hv_core::{Category, Classifier, Config, Engine, Event, Face, Mode, Source};
 use server::{Frames, Input};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -39,6 +39,21 @@ fn data_path() -> std::path::PathBuf {
     base.join("homeview").join("day.db")
 }
 
+fn state_path() -> std::path::PathBuf {
+    data_path().with_file_name("state.json")
+}
+
+fn load_mode() -> Option<Mode> {
+    let text = std::fs::read_to_string(state_path()).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    Mode::parse(v.get("mode")?.as_str()?)
+}
+
+fn save_mode(mode: Option<Mode>) {
+    let v = serde_json::json!({ "mode": mode.map(Mode::as_str).unwrap_or("auto") });
+    let _ = std::fs::write(state_path(), v.to_string());
+}
+
 fn today_str() -> String {
     Local::now().format("%Y-%m-%d").to_string()
 }
@@ -65,6 +80,8 @@ impl Brain {
     fn new(cfg: Config, store: Store, ev_tx: mpsc::Sender<Input>, media_tx: mpsc::Sender<String>) -> Self {
         let mut eng = Engine::new(Classifier::new(cfg.categories.clone()));
         eng.ctx.tokens_today = store.get("tokens") as u64;
+        eng.ctx.play_secs = store.get("cat.play");
+        eng.ctx.mode = load_mode();
         let seed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7);
         Self {
             cfg,
@@ -117,7 +134,11 @@ impl Brain {
             self.store.add("tokens", *count as f64);
         }
         let now = self.now();
+        let is_mode = matches!(ev, Event::Mode { .. });
         self.eng.apply(&ev, now);
+        if is_mode {
+            save_mode(self.eng.ctx.mode);
+        }
     }
 
     /// Flip a source switch live and write it back to config.toml.
@@ -181,6 +202,7 @@ impl Brain {
         if self.eng.llm_busy() {
             self.store.add("llm", 1.0);
         }
+        self.eng.ctx.play_secs = self.store.get("cat.play");
         if cat == Category::Work && !idle {
             self.work_streak += 1.0;
             self.away = 0.0;
@@ -344,6 +366,19 @@ mod tests {
         let cfg = Config::parse(&out).unwrap();
         assert!(!cfg.sources.mpris && cfg.sources.browser);
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn mode_survives_a_restart() {
+        let dir = std::env::temp_dir().join(format!("hv-mode-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("homeview")).unwrap();
+        std::env::set_var("XDG_DATA_HOME", &dir);
+        assert_eq!(load_mode(), None);
+        save_mode(Some(Mode::Think));
+        assert_eq!(load_mode(), Some(Mode::Think));
+        save_mode(None);
+        assert_eq!(load_mode(), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

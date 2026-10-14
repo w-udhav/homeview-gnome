@@ -1,5 +1,6 @@
 use crate::config::Sources;
 use crate::layout::{self, Inputs, Placed};
+use crate::mode::{self, Mode};
 use crate::mood::{Category, Engine, Mood};
 use crate::timer::Timer;
 use crate::weather::WeatherFrame;
@@ -78,6 +79,8 @@ pub struct Frame {
     /// seconds in the current focus streak (set by the daemon)
     pub focus_secs: f32,
     pub layout: Vec<Placed>,
+    pub mode: Option<&'static str>,
+    pub mode_suggestion: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -155,6 +158,7 @@ pub fn pose(eng: &Engine, now: f64) -> &'static str {
             Category::Watch => "watch",
             Category::Read => "read",
             Category::Social => "social",
+            Category::Play => "play",
             Category::Other => "idle",
         }
     }
@@ -323,7 +327,12 @@ impl Face {
                 working: eng.ctx.category() == Category::Work && !eng.ctx.idle,
                 idle: eng.ctx.idle,
                 weather: eng.ctx.weather.is_some(),
+                mode: eng.ctx.mode,
+                playing_game: eng.ctx.category() == Category::Play && !eng.ctx.idle,
+                play_today: eng.ctx.play_secs > 0.0,
             }),
+            mode: eng.ctx.mode.map(Mode::as_str),
+            mode_suggestion: mode::suggest(eng.ctx.mode, eng.ctx.category(), eng.ctx.idle, eng.ctx.playing).map(Mode::as_str),
             food: if goal == 0 { 0.0 } else { (eng.ctx.tokens_today as f32 / goal as f32).min(1.0) },
             pose: pose(eng, now),
             mood: eng.mood,

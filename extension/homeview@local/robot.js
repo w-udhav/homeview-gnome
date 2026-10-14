@@ -22,6 +22,7 @@ export const POSE_LABEL = {
     sleep: 'Napping',
     cheer: 'All done!',
     wave: 'Welcome back',
+    play: 'In the game',
 };
 
 export function hsl(h, s, l) {
@@ -207,6 +208,7 @@ export function drawScreen(cr, w, h, f, t, {scene = false, radius = null, bare =
     case 'watch': gx = 0; gy = -0.35; open = Math.max(open, 0.95); break;
     case 'read': gx = 0.15; gy = 0.85; squint = 0.8; break;
     case 'social': gx = 0.5; gy = 0.8; break;
+    case 'play': gx = 0; gy = -0.15; open = Math.max(open, 0.98); break;
     case 'work': gy = Math.max(gy, 0.1); squint = 0.72; break;
     case 'sideeye': gx = -1; gy = 0.05; squint = 0.55; break;
     default: break;

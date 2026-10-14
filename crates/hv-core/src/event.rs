@@ -32,6 +32,8 @@ pub enum Event {
     /// Switch a data source on or off (and persist it).
     Toggle { source: String, on: bool },
     Weather { temp: f32, code: u32, hi: f32, lo: f32 },
+    /// Pick a mode (listen, build, think, play) or "auto" to clear it.
+    Mode { mode: String },
     Playback { playing: bool },
     Focus { app: String, #[serde(default)] title: String },
     Idle { idle: bool },
@@ -58,7 +60,8 @@ impl Event {
             | Event::Speech { .. }
             | Event::Timer { .. }
             | Event::Toggle { .. }
-            | Event::Weather { .. } => Source::Always,
+            | Event::Weather { .. }
+            | Event::Mode { .. } => Source::Always,
         }
     }
 }

@@ -199,9 +199,10 @@ export class NowPlaying extends BentoTile {
             this._artist.text = artist;
 
         this._tint = [1, 1, 1];
-        if (this._play)
+        if (this._play) {
             this._play.child.icon_name = f.playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
             this._play.accessible_name = f.playing ? 'Pause' : 'Play';
+        }
 
         if (this._bleed && f.art_url !== this._artUrl) {
             this._artUrl = f.art_url;

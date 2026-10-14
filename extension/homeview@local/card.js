@@ -11,7 +11,9 @@ import {drawFace, OFFLINE_FRAME} from './face.js';
 import {AgentsTile} from './ui/agents.js';
 import {DayTile} from './ui/day.js';
 import {FocusTile} from './ui/focus.js';
+import {Companion} from './ui/companion.js';
 import {NowPlaying} from './ui/now_playing.js';
+import {PlayTile} from './ui/play.js';
 import {TimerTile} from './ui/timer.js';
 import {Toggles} from './ui/toggles.js';
 import {WeatherTile} from './ui/weather.js';
@@ -53,6 +55,8 @@ export class Card {
         this._offline = label('Daemon offline', 'hv-offline');
         this._offline.hide();
 
+        this._send = send;
+        this.companion = new Companion({send, theme, onMode: m => this._setMode(m)});
         const opts = {send, theme, onHide};
         this.tiles = {
             now_playing: new NowPlaying(opts),
@@ -61,6 +65,7 @@ export class Card {
             focus: new FocusTile(opts),
             day: new DayTile(opts),
             weather: new WeatherTile(opts),
+            play: new PlayTile(opts),
             toggles: new Toggles(opts),
         };
         this._containers = [];
@@ -96,7 +101,9 @@ export class Card {
         for (const c of this._containers)
             c.destroy();
         this._containers = [];
+        this.companion.actor.get_parent()?.remove_child(this.companion.actor);
         this._body.remove_all_children();
+        this._body.add_child(this.companion.actor);
         this._body.add_child(this._offline);
 
         const by = {hero: [], tall: [], square: [], wide: [], strip: []};
@@ -138,6 +145,12 @@ export class Card {
             this._body.add_child(t.actor);
     }
 
+    /** Picking a mode is explicit, so it re-ranks right away (the next frame carries the new layout). */
+    _setMode(m) {
+        this._applyNext = true;
+        this._send({t: 'mode', mode: m});
+    }
+
     /** Called when the popup opens: the one moment the layout may change. */
     open(frame) {
         this.applyLayout(frame.layout?.length ? frame.layout : DEFAULT_LAYOUT);
@@ -152,8 +165,13 @@ export class Card {
         this._frame = f;
         const offline = !!f.offline;
         this._offline.visible = offline;
+        this.companion.setFrame(f);
         if (offline)
             return;
+        if (this._applyNext && f.layout?.length) {
+            this._applyNext = false;
+            this.applyLayout(f.layout);
+        }
         for (const t of Object.values(this.tiles))
             if (t.slot)
                 t.setFrame(f);
