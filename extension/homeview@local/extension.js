@@ -190,7 +190,16 @@ class HomeviewIndicator extends PanelMenu.Button {
             }
             this._peek = false;
         }
-        return super.vfunc_event(event);
+        try {
+            return super.vfunc_event(event);
+        } catch (_e) {
+            // Newer shells dropped the base handler: toggle the menu ourselves.
+            if (t === Clutter.EventType.BUTTON_PRESS || t === Clutter.EventType.TOUCH_BEGIN) {
+                this.menu.toggle();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        }
     }
 
     _scheduleClose() {
