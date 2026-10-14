@@ -3,7 +3,6 @@
 // (ring, chart, equaliser) the matching colours.
 import Gio from 'gi://Gio';
 
-export const ORANGE = [1.0, 0.62, 0.12];
 export const LAVENDER = [0.62, 0.55, 0.95];
 
 const PALETTE = {

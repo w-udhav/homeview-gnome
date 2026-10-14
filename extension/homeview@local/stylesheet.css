@@ -18,7 +18,7 @@
 .hv-popup .popup-menu-content { padding: 0; margin: 0; background: none; border: none; box-shadow: none; }
 
 /* --- surface ------------------------------------------------------------ */
-.hv-card { width: 376px; border-radius: 34px; }
+.hv-card { width: 376px; border-radius: 34px; font-family: "SF Pro Display", "SF Pro Text", "Inter", "Adwaita Sans", "Cantarell", sans-serif; }
 .hv-dark.hv-card  { background-color: rgba(22, 22, 28, 0.42); border: 1px solid rgba(255, 255, 255, 0.16); color: #ffffff; }
 .hv-light.hv-card { background-color: rgba(250, 250, 253, 0.50); border: 1px solid rgba(255, 255, 255, 0.75); color: #16161b; }
 .hv-body { padding: 12px; spacing: 8px; }
@@ -41,19 +41,24 @@
 .hv-np-artist-lg { font-size: 14px; }
 .hv-dark  .hv-small, .hv-dark  .hv-np-artist, .hv-dark  .hv-np-artist-lg, .hv-dark  .hv-np-artist-sm, .hv-dark  .hv-agent-status, .hv-dark  .hv-weather-desc, .hv-dark  .hv-tile-label { color: rgba(255, 255, 255, 0.62); }
 .hv-light .hv-small, .hv-light .hv-np-artist, .hv-light .hv-np-artist-lg, .hv-light .hv-np-artist-sm, .hv-light .hv-agent-status, .hv-light .hv-weather-desc, .hv-light .hv-tile-label { color: rgba(0, 0, 0, 0.56); }
-.hv-tile-label { font-weight: 600; padding-bottom: 2px; }
-.hv-offline { font-size: 12px; font-weight: 600; color: #ff9f0a; padding: 2px 8px; }
+.hv-tile-label { font-size: 12px; font-weight: 600; padding-bottom: 2px; }
+.hv-offline { font-size: 12px; font-weight: 600; padding: 2px 8px; }
+.hv-dark .hv-offline { color: rgba(255, 255, 255, 0.62); }
+.hv-light .hv-offline { color: rgba(0, 0, 0, 0.56); }
 
-.hv-big-num { font-size: 46px; font-weight: 300; }
-.hv-big-num-md { font-size: 28px; font-weight: 300; }
-.hv-hero-line { font-size: 17px; font-weight: 600; }
-.hv-story, .hv-story-lg { font-size: 13px; }
-.hv-story-lg { font-size: 15px; }
+.hv-big-num { font-size: 56px; font-weight: 700; }
+.hv-big-num-md { font-size: 36px; font-weight: 700; }
+.hv-slot-square .hv-big-num-md { font-size: 30px; }
+.hv-slot-wide .hv-big-num-md { font-size: 30px; }
+.hv-slot-square .hv-weather-temp { font-size: 27px; }
+.hv-hero-line { font-size: 20px; font-weight: 700; }
+.hv-story { font-size: 14px; font-weight: 500; }
+.hv-story-lg { font-size: 17px; font-weight: 600; }
 
 /* now playing */
 .hv-art { background-color: rgba(128, 128, 128, 0.3); }
-.hv-np-title { font-size: 14px; font-weight: 700; }
-.hv-np-title-xl { font-size: 20px; font-weight: 700; }
+.hv-np-title { font-size: 15px; font-weight: 700; }
+.hv-np-title-xl { font-size: 22px; font-weight: 800; }
 .hv-np-title-sm { font-size: 13px; font-weight: 700; }
 .hv-eq { margin-right: 6px; }
 .hv-scrub { height: 4px; border-radius: 2px; margin-top: 8px; }
@@ -72,16 +77,18 @@
 
 /* timer: a dark card in both themes, yellow accent (like the reference) */
 .hv-dark .hv-tile-timer, .hv-light .hv-tile-timer { background-color: rgba(28, 28, 30, 0.96); color: #ffffff; }
-.hv-timer-hero { font-size: 40px; font-weight: 800; }
-.hv-timer-tall { font-size: 30px; font-weight: 800; }
-.hv-timer-wide { font-size: 28px; font-weight: 800; }
-.hv-timer-square { font-size: 26px; font-weight: 800; }
-.hv-timer-cap { font-size: 10px; font-weight: 700; color: #ffc21a; }
+.hv-timer-hero { font-size: 54px; font-weight: 800; }
+.hv-timer-tall { font-size: 38px; font-weight: 800; }
+.hv-timer-wide { font-size: 36px; font-weight: 800; }
+.hv-timer-square { font-size: 32px; font-weight: 800; }
+.hv-timer-cap { font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.62); }
+.hv-dark .hv-tile-focus .hv-timer-cap { color: rgba(255, 255, 255, 0.62); }
+.hv-light .hv-tile-focus .hv-timer-cap { color: rgba(0, 0, 0, 0.56); }
 .hv-timer-label { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
-.hv-timer-bubble { background-color: #ffc21a; color: #111111; border-radius: 11px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+.hv-timer-bubble { background-color: #ffffff; color: #111111; border-radius: 11px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
 .hv-tbtn-row { padding-top: 6px; }
-.hv-tbtn-primary { background-color: #ffc21a; color: #111111; border-radius: 15px; padding: 7px 0; }
-.hv-tbtn-primary:hover { background-color: #ffd04d; }
+.hv-tbtn-primary { background-color: #ffffff; color: #111111; border-radius: 15px; padding: 7px 0; }
+.hv-tbtn-primary:hover { background-color: #e4e4e6; }
 .hv-tbtn-secondary { background-color: rgba(255, 255, 255, 0.14); color: #ffffff; border-radius: 15px; padding: 7px 0; font-size: 14px; font-weight: 700; text-align: center; }
 .hv-tbtn-secondary:hover { background-color: rgba(255, 255, 255, 0.24); }
 .hv-tbtn-compact { padding: 7px 12px; min-width: 18px; }
@@ -90,11 +97,12 @@
 .hv-chip { border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
 .hv-dark  .hv-chip { background-color: rgba(255, 255, 255, 0.14); }
 .hv-light .hv-chip { background-color: rgba(0, 0, 0, 0.08); }
-.hv-chip-accent { background-color: #ffc21a !important; color: #111111 !important; }
+.hv-dark  .hv-chip-accent { background-color: #ffffff !important; color: #111111 !important; }
+.hv-light .hv-chip-accent { background-color: #16161b !important; color: #ffffff !important; }
 
 /* weather */
 .hv-weather-icon { icon-size: 24px; }
-.hv-weather-temp { font-size: 26px; font-weight: 300; }
+.hv-weather-temp { font-size: 32px; font-weight: 700; }
 .hv-slot-square .hv-tile-label { padding-bottom: 0; }
 .hv-weather-desc { font-weight: 600; }
 
@@ -105,23 +113,28 @@
 .hv-light .hv-card-btn { background-color: rgba(255, 255, 255, 0.58); }
 .hv-dark  .hv-card-btn:hover { background-color: rgba(255, 255, 255, 0.18); }
 .hv-light .hv-card-btn:hover { background-color: rgba(255, 255, 255, 0.80); }
-.hv-card-btn:checked { background-color: #ffc21a !important; color: #111111; }
+.hv-dark  .hv-card-btn:checked { background-color: rgba(255, 255, 255, 0.92) !important; color: #111111; }
+.hv-light .hv-card-btn:checked { background-color: #16161b !important; color: #ffffff; }
 .hv-card-icon { icon-size: 18px; }
 .hv-card-name { font-size: 11px; font-weight: 600; padding-top: 3px; }
 .hv-dark  .hv-card-name { color: rgba(255, 255, 255, 0.75); }
 .hv-light .hv-card-name { color: rgba(0, 0, 0, 0.62); }
-.hv-card-btn:checked .hv-card-name { color: #111111; }
+.hv-dark  .hv-card-btn:checked .hv-card-name { color: #111111; }
+.hv-light .hv-card-btn:checked .hv-card-name { color: #ffffff; }
 
 /* AI activity */
 .hv-track { height: 6px; border-radius: 3px; margin: 4px 0; }
 .hv-dark  .hv-track { background-color: rgba(255, 255, 255, 0.16); }
 .hv-light .hv-track { background-color: rgba(0, 0, 0, 0.10); }
-.hv-track-fill { height: 6px; border-radius: 3px; background-color: #ffc21a; }
+.hv-track-fill { height: 6px; border-radius: 3px; }
+.hv-dark  .hv-track-fill { background-color: #ffffff; }
+.hv-light .hv-track-fill { background-color: #16161b; }
 .hv-agent-rows { spacing: 3px; }
 .hv-agent-row { spacing: 8px; }
 .hv-agent-dot { width: 8px; height: 8px; border-radius: 4px; background-color: rgba(128, 128, 128, 0.45); }
-.hv-agent-dot-busy { background-color: #ff9f0a; }
-.hv-agent-name { font-size: 13px; font-weight: 600; }
+.hv-dark  .hv-agent-dot-busy { background-color: #ffffff; }
+.hv-light .hv-agent-dot-busy { background-color: #16161b; }
+.hv-agent-name { font-size: 14px; font-weight: 700; }
 .hv-agent-tokens { font-size: 12px; font-weight: 600; }
 
 /* your day */
@@ -142,5 +155,5 @@
 .hv-np-bleed { padding: 0; }
 .hv-np-scrim { background-gradient-direction: vertical; background-gradient-start: rgba(0, 0, 0, 0); background-gradient-end: rgba(0, 0, 0, 0.78); border-radius: 0 0 22px 22px; }
 .hv-np-bleed-content { padding: 10px 14px 10px 14px; }
-.hv-np-bleed .hv-np-title, .hv-np-bleed .hv-np-title-xl { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.hv-np-bleed .hv-np-title, .hv-np-bleed .hv-np-title-xl { font-size: 22px; font-weight: 800; }
 .hv-np-stack { border-radius: 22px; }

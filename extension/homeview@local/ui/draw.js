@@ -1,7 +1,7 @@
 // Cairo drawing for the popup: tick ring, equaliser bars and the day chart.
 // Pure functions of (context, size, data, palette): no GNOME imports, so they
 // can be reused by the offline preview script.
-import {ORANGE, rgba} from './theme.js';
+import {rgba} from './theme.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -40,7 +40,7 @@ function corner(cx, cy, startDeg, ang) {
  * Draw `count` ticks around the edge of a rounded rectangle. Ticks with index
  * >= (count - lit) are lit (remaining time); the rest are dim (elapsed).
  */
-export function drawTickRing(cr, w, h, {lit, count = 60, pal, color = ORANGE, inset = 4, len = 9, radius = 30}) {
+export function drawTickRing(cr, w, h, {lit, count = 60, pal, color = null, inset = 4, len = 9, radius = 30}) {
     cr.setLineCap(1);
     for (let i = 0; i < count; i++) {
         const [px, py, nx, ny, ccx, ccy] = perimeterPoint(i / count, w - inset * 2, h - inset * 2, radius - inset);
@@ -53,7 +53,7 @@ export function drawTickRing(cr, w, h, {lit, count = 60, pal, color = ORANGE, in
         }
         const on = i >= count - lit;
         if (on)
-            rgba(cr, color, 1);
+            rgba(cr, color ?? pal.text, 1);
         else
             rgba(cr, pal.tickDim);
         cr.setLineWidth(on ? 3 : 2.4);
@@ -109,7 +109,7 @@ export function drawDayChart(cr, w, h, arc, pal, nowHour) {
         cr.stroke();
     }
     if (nowHour !== undefined) {
-        rgba(cr, ORANGE, 0.8);
+        rgba(cr, pal.text, 0.7);
         cr.setLineWidth(1.5);
         cr.newPath();
         cr.moveTo(x(nowHour), padT);
@@ -150,7 +150,8 @@ export function drawDayChart(cr, w, h, arc, pal, nowHour) {
 
 // --- segmented timer track -------------------------------------------------------
 
-export const ACCENT = [1.0, 0.76, 0.1];
+// Neutral accent: white on the always-dark timer card.
+export const ACCENT = [1, 1, 1];
 
 /**
  * A row of rounded segments. `progress` (0-1) is the time remaining: segments
