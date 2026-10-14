@@ -29,7 +29,7 @@ export class AgentsTile extends BentoTile {
 
     _rows() {
         this._rowMap = new Map();
-        const box = new St.BoxLayout({vertical: true, style_class: 'hv-agent-rows'});
+        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'hv-agent-rows'});
         this._rowsBox = box;
         return box;
     }

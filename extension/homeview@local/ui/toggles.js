@@ -21,11 +21,11 @@ export class Toggles extends BentoTile {
 
     build(_slot) {
         this._btns = new Map();
-        this.actor.vertical = false;
+        this.actor.orientation = Clutter.Orientation.HORIZONTAL;
         this.actor.add_style_class_name('hv-gap8');
         this.actor.layout_manager.homogeneous = true; // four equal cards
         for (const it of ITEMS) {
-            const box = new St.BoxLayout({vertical: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+            const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
             box.add_child(new St.Icon({icon_name: it.icon, style_class: 'hv-card-icon', x_align: Clutter.ActorAlign.CENTER}));
             box.add_child(new St.Label({text: it.name, style_class: 'hv-card-name', x_align: Clutter.ActorAlign.CENTER}));
             const btn = new St.Button({

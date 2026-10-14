@@ -26,9 +26,9 @@ export class NotesTile extends BentoTile {
         this._rows = [];
         const capture = () => textButton('Capture', 'hv-chip-accent', () => this._onCapture());
         if (slot === 'wide') {
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.add_style_class_name('hv-gap12');
-            const left = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const left = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             left.add_child(label('On my mind', 'hv-tile-label'));
             const t = label('', 'hv-note-text');
             t.clutter_text.ellipsize = 3;
@@ -55,7 +55,7 @@ export class NotesTile extends BentoTile {
         this.actor.add_child(label('On my mind', 'hv-tile-label'));
         const count = slot === 'hero' ? 2 : 2;
         for (let i = 0; i < count; i++) {
-            const box = new St.BoxLayout({vertical: true, style_class: 'hv-note'});
+            const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'hv-note'});
             const t = lines(label('', 'hv-note-text'));
             const m = label('', 'hv-small');
             m.clutter_text.ellipsize = 3;

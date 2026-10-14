@@ -25,7 +25,7 @@ export class Companion {
         this._mode = null;
         this._suggestion = null;
 
-        this.actor = new St.BoxLayout({vertical: true, style_class: 'hv-companion'});
+        this.actor = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'hv-companion'});
         const row = new St.BoxLayout({style_class: 'hv-companion-row'});
 
         this._face = new St.DrawingArea({width: 56, height: 34, y_align: Clutter.ActorAlign.CENTER, accessible_name: 'Homeview'});

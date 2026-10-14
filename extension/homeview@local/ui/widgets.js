@@ -27,7 +27,7 @@ export class BentoTile {
         this.f = null;
         this.today = null;
         this.timeline = null;
-        this.actor = new St.BoxLayout({style_class: 'hv-tile', vertical: true, reactive: false});
+        this.actor = new St.BoxLayout({style_class: 'hv-tile', orientation: Clutter.Orientation.VERTICAL, reactive: false});
     }
 
     setSlot(slot) {
@@ -37,7 +37,7 @@ export class BentoTile {
         const [w, h] = SLOT_SIZE[slot];
         this.actor.set_size(w, h);
         this.actor.style_class = `hv-tile hv-slot-${slot} hv-tile-${this.id}`;
-        this.actor.vertical = true;
+        this.actor.orientation = Clutter.Orientation.VERTICAL;
         this.actor.destroy_all_children();
         this.build(slot);
         if (this.f)
@@ -77,7 +77,7 @@ export const label = (text, cls, extra = {}) =>
 
 /** A rounded glass tile. */
 export function tile(cls = '', {vertical = true, expand = true} = {}) {
-    return new St.BoxLayout({style_class: `hv-tile ${cls}`, vertical, x_expand: expand});
+    return new St.BoxLayout({style_class: `hv-tile ${cls}`, orientation: vertical ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL, x_expand: expand});
 }
 
 /**

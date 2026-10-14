@@ -19,9 +19,9 @@ export class PlayTile extends BentoTile {
         this._big = this._cap = this._sub = null;
         const big = slot === 'hero' ? 'hv-big-num' : 'hv-big-num-md';
         if (slot === 'wide') {
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.add_style_class_name('hv-gap12');
-            const left = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const left = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             left.add_child(label('Play', 'hv-tile-label'));
             this._big = label('', big);
             left.add_child(this._big);

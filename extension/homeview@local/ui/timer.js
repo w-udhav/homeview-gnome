@@ -136,9 +136,9 @@ export class TimerTile extends BentoTile {
             btns.add_child(this._secondary(false));
             this.actor.add_child(btns);
         } else if (slot === 'wide') {
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.add_style_class_name('hv-gap12');
-            const left = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const left = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             left.add_child(this._time);
             left.add_child(this._bar(12));
             this.actor.add_child(left);

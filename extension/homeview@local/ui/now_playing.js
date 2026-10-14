@@ -87,7 +87,7 @@ export class NowPlaying extends BentoTile {
         scrim.set_height(Math.round(h * (hero ? 0.78 : 0.74)));
         stack.add_child(scrim);
 
-        const col = new St.BoxLayout({vertical: true, x_expand: true, y_expand: true, y_align: Clutter.ActorAlign.END, style_class: 'hv-np-bleed-content'});
+        const col = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_expand: true, y_align: Clutter.ActorAlign.END, style_class: 'hv-np-bleed-content'});
         this._title = label('', hero ? 'hv-np-title-xl' : 'hv-np-title');
         this._title.clutter_text.ellipsize = 3;
         this._artist = label('', hero ? 'hv-np-artist-lg' : 'hv-np-artist', {x_expand: true});
@@ -144,7 +144,7 @@ export class NowPlaying extends BentoTile {
             return eq;
         };
         const texts = (titleCls, artistCls, withEq) => {
-            const col = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const col = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             this._title = label('', titleCls);
             this._title.clutter_text.ellipsize = 3;
             this._artist = label('', artistCls, {x_expand: true});
@@ -163,11 +163,11 @@ export class NowPlaying extends BentoTile {
         if (slot === 'hero' || slot === 'tall') {
             this._buildBleed(slot);
         } else if (slot === 'wide') {
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.add_style_class_name('hv-gap12');
             this._art = this._artWidget(56);
             this.actor.add_child(this._art);
-            const col = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const col = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             col.add_child(texts('hv-np-title', 'hv-np-artist', true));
             col.add_child(this._scrubber());
             this.actor.add_child(col);
@@ -178,7 +178,7 @@ export class NowPlaying extends BentoTile {
             ctl.add_child(this._btn('media-skip-forward-symbolic', 'next'));
             this.actor.add_child(ctl);
         } else { // square: art + titles, tap to play/pause
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.reactive = true;
             this.actor.add_style_class_name('hv-gap10');
             this.actor.connect('button-press-event', () => {

@@ -54,7 +54,7 @@ export class DayTile extends BentoTile {
                 cr.$dispose();
             });
             this.actor.add_child(this._strip);
-            this._list = new St.BoxLayout({vertical: true, style_class: 'hv-moments'});
+            this._list = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'hv-moments'});
             this.actor.add_child(this._list);
             this._hint = label('', 'hv-small');
             this._hint.clutter_text.line_wrap = true;

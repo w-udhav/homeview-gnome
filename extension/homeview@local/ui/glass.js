@@ -25,20 +25,45 @@ void main() {
     cogl_color_out = c * a;
 }`;
 
+// Same maths as SHADER, as a Cogl snippet: GNOME 51 replaced ShaderEffect's
+// raw shader source with snippets.
+const SNIPPET_DECL = `
+uniform float radius;
+uniform float width;
+uniform float height;`;
+const SNIPPET_POST = `
+{
+    vec2 size = vec2(width, height);
+    vec2 p = cogl_tex_coord_in[0].xy * size - size * 0.5;
+    vec2 q = abs(p) - (size * 0.5 - vec2(radius));
+    float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+    cogl_color_out *= clamp(0.5 - d, 0.0, 1.0);
+}`;
+
 // GType names are global, so a reloaded copy of this module needs a fresh one.
+const LEGACY_SHADERS = typeof Cogl.ShaderType !== 'undefined';
 const RoundedClip = GObject.registerClass({GTypeName: `HomeviewRoundedClip${GLib.get_monotonic_time()}`},
 class HomeviewRoundedClip extends Clutter.ShaderEffect {
     _init(radius) {
-        super._init({shader_type: Cogl.ShaderType.FRAGMENT});
+        if (LEGACY_SHADERS) {
+            super._init({shader_type: Cogl.ShaderType.FRAGMENT});
+            this.set_shader_source(SHADER);
+        } else {
+            super._init();
+        }
         this._radius = radius;
-        this.set_shader_source(SHADER);
+    }
+
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, SNIPPET_DECL, SNIPPET_POST);
     }
 
     vfunc_paint_target(node, paintContext) {
         const actor = this.get_actor();
         if (actor) {
             const [w, h] = actor.get_size();
-            this.set_uniform_value('tex', 0);
+            if (LEGACY_SHADERS)
+                this.set_uniform_value('tex', 0);
             this.set_uniform_value('radius', this._radius - 1e-6);
             this.set_uniform_value('width', w + 1e-6);
             this.set_uniform_value('height', h + 1e-6);

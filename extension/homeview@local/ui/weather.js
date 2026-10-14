@@ -22,13 +22,13 @@ export class WeatherTile extends BentoTile {
         this._desc = label('', 'hv-weather-desc');
         this._hl = label('', 'hv-small');
         if (slot === 'wide') {
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.add_style_class_name('hv-gap12');
-            const left = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const left = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             left.add_child(label('Weather', 'hv-tile-label'));
             left.add_child(this._temp);
             this.actor.add_child(left);
-            const mid = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+            const mid = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, y_align: Clutter.ActorAlign.CENTER});
             mid.add_child(this._desc);
             mid.add_child(this._hl);
             this.actor.add_child(mid);

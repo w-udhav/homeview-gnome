@@ -22,9 +22,9 @@ export class ProjectTile extends BentoTile {
         this._name = this._meta = this._commit = this._next = this._flow = this._open = null;
         const hero = slot === 'hero';
         if (slot === 'wide') {
-            this.actor.vertical = false;
+            this.actor.orientation = Clutter.Orientation.HORIZONTAL;
             this.actor.add_style_class_name('hv-gap12');
-            const left = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const left = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             left.add_child(label('In the workshop', 'hv-tile-label'));
             this._name = ellipsize(label('', 'hv-project-name-md'));
             left.add_child(this._name);

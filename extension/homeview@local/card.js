@@ -41,7 +41,7 @@ export class Card {
         this._frame = OFFLINE_FRAME;
         this._layoutKey = '';
 
-        this.actor = new St.BoxLayout({vertical: true, style_class: `hv-card ${theme.cssClass}${theme.highContrast ? ' hv-hc' : ''}`});
+        this.actor = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: `hv-card ${theme.cssClass}${theme.highContrast ? ' hv-hc' : ''}`});
         this._scroll = new St.ScrollView({
             style_class: 'hv-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
@@ -51,7 +51,7 @@ export class Card {
             y_expand: true,
         });
         this.actor.add_child(this._scroll);
-        this._body = new St.BoxLayout({vertical: true, style_class: 'hv-body'});
+        this._body = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'hv-body'});
         this._scroll.set_child(this._body);
 
         this._offline = label('Daemon offline', 'hv-offline');
@@ -126,7 +126,7 @@ export class Card {
             return r;
         };
         const col = (...kids) => {
-            const c = new St.BoxLayout({vertical: true, style_class: 'hv-bento-col'});
+            const c = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'hv-bento-col'});
             for (const k of kids)
                 c.add_child(k);
             this._containers.push(c);

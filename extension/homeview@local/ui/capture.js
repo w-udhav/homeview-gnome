@@ -29,7 +29,7 @@ export class Capture {
         });
 
         this._card = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'hv-capture',
             reactive: true,
             x_align: Clutter.ActorAlign.CENTER,
