@@ -2,6 +2,7 @@ use crate::config::Sources;
 use crate::layout::{self, Inputs, Placed};
 use crate::mode::{self, Mode};
 use crate::mood::{Category, Engine, Mood, ProjectInfo};
+use crate::note::NoteInfo;
 use crate::timer::Timer;
 use crate::weather::WeatherFrame;
 use serde::Serialize;
@@ -84,6 +85,8 @@ pub struct Frame {
     pub project: Option<ProjectInfo>,
     /// An editor is configured, so "Open" can do something.
     pub editor: bool,
+    pub notes: Vec<NoteInfo>,
+    pub notes_today: u32,
     pub ollama_up: bool,
     pub ollama_model: String,
 }
@@ -333,12 +336,22 @@ impl Face {
                 idle: eng.ctx.idle,
                 weather: eng.ctx.weather.is_some(),
                 has_project: eng.ctx.project.is_some(),
+                notes_today: eng.ctx.notes_today > 0,
                 mode: eng.ctx.mode,
                 playing_game: eng.ctx.category() == Category::Play && !eng.ctx.idle,
                 play_today: eng.ctx.play_secs > 0.0,
             }),
-            project: eng.ctx.project.clone(),
+            project: eng.ctx.project.clone().map(|mut p| {
+                if p.next.is_empty() {
+                    if let Some(n) = &eng.ctx.next_note {
+                        p.next = n.clone();
+                    }
+                }
+                p
+            }),
             editor: false,
+            notes: eng.ctx.notes.clone(),
+            notes_today: eng.ctx.notes_today,
             ollama_up: eng.ctx.ollama.0,
             ollama_model: eng.ctx.ollama.1.clone(),
             mode: eng.ctx.mode.map(Mode::as_str),

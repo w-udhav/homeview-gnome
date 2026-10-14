@@ -2,20 +2,9 @@
 // Code session and git. Name, branch, last commit, the next task, and how long
 // you have been in flow.
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import {BentoTile, label, textButton} from './widgets.js';
-
-function ago(ts) {
-    if (!ts)
-        return '';
-    const s = Math.max(0, GLib.DateTime.new_now_local().to_unix() - ts);
-    if (s < 90) return 'just now';
-    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-    return `${Math.floor(s / 86400)}d ago`;
-}
+import {BentoTile, agoTs as ago, label, textButton} from './widgets.js';
 
 const flow = secs => {
     const m = Math.floor(secs / 60);

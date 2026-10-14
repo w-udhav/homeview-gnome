@@ -133,6 +133,17 @@ export function fmtDur(secs) {
     return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }
 
+/** "just now", "12m ago", "3h ago", "2d ago" for a unix timestamp. */
+export function agoTs(ts) {
+    if (!ts)
+        return '';
+    const s = Math.max(0, GLib.DateTime.new_now_local().to_unix() - ts);
+    if (s < 90) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    return `${Math.floor(s / 86400)}d ago`;
+}
+
 export function fmtAgo(secs) {
     secs = Math.round(secs);
     if (secs < 60) return 'just now';

@@ -7,6 +7,9 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -51,6 +54,7 @@ class HomeviewIndicator extends PanelMenu.Button {
                 this._todayTimer = 0;
             }
             this._glass?.destroy();
+            this._capture?.destroy();
             this._theme?.destroy();
             this._ui.destroyArt();
             this._client = null;
@@ -105,7 +109,12 @@ class HomeviewIndicator extends PanelMenu.Button {
             send: m => this._client?.send(m),
             theme: this._theme,
             onHide: () => this._client?.send({t: 'hide', hidden: true}),
+            onCapture: () => {
+                this.menu.close(false);
+                this.openCapture();
+            },
         });
+        this._capture = new this._ui.Capture({send: m => this._client?.send(m), theme: this._theme});
         this._glass = this._ui.createGlass(this._card.actor, {radius: 34});
         this.menu.box.add_child(this._glass.root);
         this._card.onTheme = dark => {
@@ -117,6 +126,11 @@ class HomeviewIndicator extends PanelMenu.Button {
         this._card.open(this._frame);
     }
 
+    openCapture() {
+        if (!this._dead)
+            this._capture?.open();
+    }
+
     /** Replace the UI with a freshly loaded bundle (hv reload-ui). */
     swapUi(ui) {
         if (this._dead)
@@ -126,6 +140,7 @@ class HomeviewIndicator extends PanelMenu.Button {
             this.menu.close(false);
         this._glass?.root.destroy();
         this._glass?.destroy();
+        this._capture?.destroy();
         this._theme?.destroy();
         this._ui = ui;
         this._buildCard();
@@ -279,6 +294,16 @@ export default class HomeviewExtension extends Extension {
         this._ind.attachClient(this._client);
         this._client.start();
 
+        // Quick-capture shortcut (needs the compiled schema; skipped quietly if missing).
+        try {
+            this._settings = this.getSettings();
+            Main.wm.addKeybinding('capture-shortcut', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._ind?.openCapture());
+            this._hasKeybinding = true;
+        } catch (e) {
+            log(`homeview: capture shortcut unavailable (${e.message}); use "hv capture" instead`);
+        }
+
         this._focusSignal = global.display.connect('notify::focus-window', () => this._watchFocus());
         this._watchFocus();
 
@@ -292,6 +317,11 @@ export default class HomeviewExtension extends Extension {
     }
 
     disable() {
+        if (this._hasKeybinding) {
+            Main.wm.removeKeybinding('capture-shortcut');
+            this._hasKeybinding = false;
+        }
+        this._settings = null;
         if (this._cursorTimer) {
             GLib.source_remove(this._cursorTimer);
             this._cursorTimer = 0;
@@ -325,6 +355,8 @@ export default class HomeviewExtension extends Extension {
             this._ind?.setFrame(msg);
         else if (msg.t === 'today')
             this._ind?.setToday(msg);
+        else if (msg.t === 'capture_open')
+            this._ind?.openCapture();
         else if (msg.t === 'reload_ui')
             this._reloadUi().catch(e => logError(e, 'homeview: reload-ui failed'));
     }

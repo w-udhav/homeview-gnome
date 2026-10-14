@@ -38,6 +38,10 @@ pub enum Event {
     Project { name: String, branch: String, commit: String, commit_ts: i64, dirty: u32, next: String, path: String },
     /// Open the current project in the configured editor.
     OpenProject,
+    /// A thought to keep: free text with optional #tags.
+    Note { text: String },
+    /// Delete saved notes: "today" or "all".
+    Forget { what: String },
     /// Whether a local Ollama answers, and which model is loaded.
     Ollama { up: bool, model: String },
     Playback { playing: bool },
@@ -70,6 +74,8 @@ impl Event {
             | Event::Mode { .. }
             | Event::Project { .. }
             | Event::OpenProject
+            | Event::Note { .. }
+            | Event::Forget { .. }
             | Event::Ollama { .. } => Source::Always,
         }
     }

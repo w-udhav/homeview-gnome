@@ -11,6 +11,7 @@ EXT="$HOME/.local/share/gnome-shell/extensions/homeview@local"
 mkdir -p "$(dirname "$EXT")"
 rm -rf "$EXT"
 cp -r extension/homeview@local "$EXT"
+glib-compile-schemas "$EXT/schemas"
 
 UNIT="$HOME/.config/systemd/user/homeviewd.service"
 mkdir -p "$(dirname "$UNIT")"

@@ -15,6 +15,7 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 pub enum Input {
     Ev(Event),
     Today(oneshot::Sender<String>),
+    Export(oneshot::Sender<String>),
     Reload,
 }
 
@@ -85,6 +86,19 @@ async fn handle(stream: UnixStream, tx: mpsc::Sender<Input>, frames: Frames) {
                 }
                 if let Ok(s) = r.await {
                     let _ = out_tx.send(s).await;
+                }
+            }
+            Some("capture") => {
+                // `hv capture` (or a shortcut bound to it): ask the UI to open its entry.
+                let _ = frames.send(Arc::new(r#"{"t":"capture_open"}"#.to_string()));
+            }
+            Some("export") => {
+                let (o, r) = oneshot::channel();
+                if tx.send(Input::Export(o)).await.is_err() {
+                    break;
+                }
+                if let Ok(md) = r.await {
+                    let _ = out_tx.send(serde_json::json!({"t": "export", "markdown": md}).to_string()).await;
                 }
             }
             Some("reload") => {

@@ -4,6 +4,7 @@ pub mod face;
 pub mod layout;
 pub mod mode;
 pub mod mood;
+pub mod note;
 pub mod timer;
 pub mod weather;
 

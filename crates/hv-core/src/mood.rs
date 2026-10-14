@@ -1,6 +1,7 @@
 use crate::config::Categories;
 use crate::event::{Event, LlmState};
 use crate::mode::Mode;
+use crate::note::NoteInfo;
 use crate::timer::Timer;
 use crate::weather::{self, WeatherFrame};
 use serde::Serialize;
@@ -131,6 +132,11 @@ pub struct Context {
     pub project: Option<ProjectInfo>,
     /// (a local Ollama answers, loaded model)
     pub ollama: (bool, String),
+    /// Newest notes (set by the daemon from its memory).
+    pub notes: Vec<NoteInfo>,
+    pub notes_today: u32,
+    /// Newest note tagged #next, used when the project has no task file.
+    pub next_note: Option<String>,
 }
 
 impl Context {
@@ -232,7 +238,7 @@ impl Engine {
                 });
             }
             Event::Ollama { up, model } => self.ctx.ollama = (*up, model.clone()),
-            Event::OpenProject => {}
+            Event::OpenProject | Event::Note { .. } | Event::Forget { .. } => {}
             Event::Timer { action, secs } => self.ctx.timer.apply(action, *secs),
             Event::Weather { temp, code, hi, lo } => {
                 self.ctx.weather = Some(weather::frame(*temp, *code, *hi, *lo));

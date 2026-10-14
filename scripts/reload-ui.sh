@@ -13,5 +13,6 @@ EXT="$HOME/.local/share/gnome-shell/extensions/homeview@local"
 rm -rf "$EXT"
 mkdir -p "$(dirname "$EXT")"
 cp -r extension/homeview@local "$EXT"
+glib-compile-schemas "$EXT/schemas"
 hv reload-ui
 echo "UI reloaded."

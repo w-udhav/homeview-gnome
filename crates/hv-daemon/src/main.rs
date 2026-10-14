@@ -1,3 +1,4 @@
+mod memory;
 mod server;
 mod store;
 
@@ -5,6 +6,7 @@ use chrono::{Local, Timelike};
 use hv_collectors::{llm, mpris, project, weather};
 use hv_core::config::{expand_home, socket_path};
 use hv_core::{Category, Classifier, Config, Engine, Event, Face, Mode, Source};
+use memory::Memory;
 use server::{Frames, Input};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -20,6 +22,7 @@ struct Brain {
     eng: Engine,
     face: Face,
     store: Store,
+    memory: Memory,
     start: Instant,
     last_tick: Instant,
     secs: u64,
@@ -54,6 +57,16 @@ fn save_mode(mode: Option<Mode>) {
     let _ = std::fs::write(state_path(), v.to_string());
 }
 
+fn start_of_today() -> i64 {
+    use chrono::TimeZone;
+    let midnight = Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap_or_default();
+    Local.from_local_datetime(&midnight).earliest().map(|d| d.timestamp()).unwrap_or(0)
+}
+
+fn memory_path() -> std::path::PathBuf {
+    data_path().with_file_name("memory.db")
+}
+
 fn today_str() -> String {
     Local::now().format("%Y-%m-%d").to_string()
 }
@@ -77,7 +90,7 @@ fn cfg_mtime() -> Option<SystemTime> {
 }
 
 impl Brain {
-    fn new(cfg: Config, store: Store, ev_tx: mpsc::Sender<Input>, media_tx: mpsc::Sender<String>) -> Self {
+    fn new(cfg: Config, store: Store, memory: Memory, ev_tx: mpsc::Sender<Input>, media_tx: mpsc::Sender<String>) -> Self {
         let mut eng = Engine::new(Classifier::new(cfg.categories.clone()));
         eng.ctx.tokens_today = store.get("tokens") as u64;
         eng.ctx.play_secs = store.get("cat.play");
@@ -89,6 +102,7 @@ impl Brain {
             eng,
             face: Face::new(seed),
             store,
+            memory,
             start: Instant::now(),
             last_tick: Instant::now(),
             secs: 0,
@@ -132,6 +146,19 @@ impl Brain {
                 self.open_project();
                 return;
             }
+            Event::Note { text } => {
+                self.add_note(text);
+                return;
+            }
+            Event::Forget { what } => {
+                let since = if what == "all" { None } else { Some(start_of_today()) };
+                match self.memory.forget(since) {
+                    Ok(n) => eprintln!("forgot {n} notes"),
+                    Err(e) => eprintln!("forget: {e}"),
+                }
+                self.refresh_notes();
+                return;
+            }
             _ => {}
         }
         if let Event::Tokens { count, .. } = &ev {
@@ -143,6 +170,33 @@ impl Brain {
         if is_mode {
             save_mode(self.eng.ctx.mode);
         }
+    }
+
+    /// Save a captured thought together with the song and project of the moment.
+    fn add_note(&mut self, text: &str) {
+        let text = hv_core::note::clean(text);
+        if text.is_empty() {
+            return;
+        }
+        let tags = hv_core::note::parse_tags(&text);
+        let track = match &self.eng.ctx.track {
+            Some((t, a)) if self.eng.ctx.playing && !a.is_empty() => format!("{t} — {a}"),
+            Some((t, _)) if self.eng.ctx.playing => t.clone(),
+            _ => String::new(),
+        };
+        let project = self.eng.ctx.project.as_ref().map(|p| p.name.clone()).unwrap_or_default();
+        let ts = chrono::Utc::now().timestamp();
+        if let Err(e) = self.memory.add_note(ts, &text, &tags, &track, &project) {
+            eprintln!("note: {e}");
+            return;
+        }
+        self.refresh_notes();
+    }
+
+    fn refresh_notes(&mut self) {
+        self.eng.ctx.notes = self.memory.recent_notes(3).unwrap_or_default();
+        self.eng.ctx.notes_today = self.memory.notes_since(start_of_today()).unwrap_or(0);
+        self.eng.ctx.next_note = self.memory.latest_tagged("next").ok().flatten();
     }
 
     /// Open the current project in the configured editor (no shell involved).
@@ -344,7 +398,15 @@ async fn main() {
     tokio::spawn(weather::run(ev_tx.clone()));
     tokio::spawn(project::run(ev_tx.clone()));
 
-    let mut brain = Brain::new(cfg, store, tx.clone(), media_tx);
+    let memory = match Memory::open(&memory_path()) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("cannot open memory ({e}); running in memory");
+            Memory::in_memory().expect("in-memory sqlite")
+        }
+    };
+    let mut brain = Brain::new(cfg, store, memory, tx.clone(), media_tx);
+    brain.refresh_notes();
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut sec = tokio::time::interval(Duration::from_secs(1));
@@ -356,6 +418,7 @@ async fn main() {
             Some(inp) = rx.recv() => match inp {
                 Input::Ev(e) => brain.on_event(e),
                 Input::Today(reply) => { let _ = reply.send(brain.today()); }
+                Input::Export(reply) => { let _ = reply.send(brain.memory.export_markdown().unwrap_or_default()); }
                 Input::Reload => brain.reload(),
             },
             _ = tick.tick() => brain.on_tick(&frames),

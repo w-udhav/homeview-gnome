@@ -195,3 +195,20 @@
 .hv-project-line { font-size: 14px; font-weight: 500; padding-top: 6px; }
 .hv-project-next { font-size: 14px; font-weight: 700; padding-top: 2px; }
 .hv-slot-wide .hv-project-name-md { font-size: 20px; }
+
+/* notes tile */
+.hv-note { padding-top: 6px; }
+.hv-note-text { font-size: 14px; font-weight: 600; }
+
+/* quick capture */
+.hv-capture { width: 480px; padding: 16px 18px 14px 18px; spacing: 10px; border-radius: 24px; }
+.hv-capture.hv-dark { background-color: rgba(24, 24, 30, 0.94); border: 1px solid rgba(255, 255, 255, 0.18); color: #ffffff; }
+.hv-capture.hv-light { background-color: rgba(250, 250, 253, 0.96); border: 1px solid rgba(0, 0, 0, 0.12); color: #16161b; }
+.hv-capture-title { font-size: 12px; font-weight: 700; }
+.hv-capture.hv-dark .hv-capture-title, .hv-capture.hv-dark .hv-capture-hint { color: rgba(255, 255, 255, 0.72); }
+.hv-capture.hv-light .hv-capture-title, .hv-capture.hv-light .hv-capture-hint { color: rgba(0, 0, 0, 0.65); }
+.hv-capture-hint { font-size: 12px; }
+.hv-capture-entry { font-size: 20px; padding: 10px 14px; border-radius: 14px; caret-color: #ffffff; selection-background-color: rgba(120, 170, 255, 0.5); }
+.hv-capture.hv-dark .hv-capture-entry { background-color: rgba(255, 255, 255, 0.10); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.14); }
+.hv-capture.hv-light .hv-capture-entry { background-color: rgba(0, 0, 0, 0.06); color: #16161b; caret-color: #16161b; border: 1px solid rgba(0, 0, 0, 0.12); }
+.hv-capture-entry:focus { box-shadow: inset 0 0 0 2px rgba(120, 170, 255, 0.95); }

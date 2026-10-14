@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.homeview" path="/org/gnome/shell/extensions/homeview/">
+    <key name="capture-shortcut" type="as">
+      <default><![CDATA[['<Super><Alt>n']]]></default>
+      <summary>Quick capture shortcut</summary>
+      <description>Opens a small box to save a thought without leaving what you are doing.</description>
+    </key>
+  </schema>
+</schemalist>

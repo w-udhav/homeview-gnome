@@ -49,6 +49,10 @@ fn usage() -> ! {
   hv timer <5m|90s|1h30m|pause|resume|cancel|add 5m>
   hv media <play|next|prev|seek <secs>>
   hv source <mpris|focus|browser|llm|ollama> <on|off>
+  hv note <text>      save a thought (use #tags; #next sets your next task)
+  hv capture          open the quick-capture box in the popup UI
+  hv forget <today|all>   delete saved notes
+  hv export           print your notes as markdown
   hv mode <listen|build|think|play|auto>
   hv open             open the current project in your editor ([projects] editor)
   hv hide | show | toggle
@@ -176,6 +180,25 @@ fn main() {
         Some("source") if args.len() >= 3 => {
             send_line(&json!({"t": "toggle", "source": args[1], "on": args[2] == "on"}));
         }
+        Some("note") if args.len() >= 2 => {
+            send_line(&json!({"t": "note", "text": args[1..].join(" ")}));
+        }
+        Some("capture") => {
+            send_line(&json!({"t": "capture"}));
+        }
+        Some("forget") if args.len() >= 2 && (args[1] == "today" || args[1] == "all") => {
+            send_line(&json!({"t": "forget", "what": args[1]}));
+        }
+        Some("export") => match request(&json!({"t": "export"})) {
+            Some(l) => {
+                let v: Value = serde_json::from_str(&l).unwrap_or(Value::Null);
+                print!("{}", v.get("markdown").and_then(Value::as_str).unwrap_or(""));
+            }
+            None => {
+                eprintln!("hv: homeviewd is not running");
+                std::process::exit(1);
+            }
+        },
         Some("open") => {
             send_line(&json!({"t": "open_project"}));
         }

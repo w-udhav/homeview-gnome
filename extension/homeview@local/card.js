@@ -11,6 +11,7 @@ import {drawFace, OFFLINE_FRAME} from './face.js';
 import {AgentsTile} from './ui/agents.js';
 import {DayTile} from './ui/day.js';
 import {Companion} from './ui/companion.js';
+import {NotesTile} from './ui/notes.js';
 import {NowPlaying} from './ui/now_playing.js';
 import {PlayTile} from './ui/play.js';
 import {ProjectTile} from './ui/project.js';
@@ -23,6 +24,7 @@ export {drawFace, OFFLINE_FRAME};
 export {createGlass} from './ui/glass.js';
 export {Theme} from './ui/theme.js';
 export {destroyArt} from './ui/art.js';
+export {Capture} from './ui/capture.js';
 
 // Used when the daemon has not sent a layout yet.
 const DEFAULT_LAYOUT = [
@@ -34,7 +36,7 @@ const DEFAULT_LAYOUT = [
 ];
 
 export class Card {
-    constructor({send, theme, onHide}) {
+    constructor({send, theme, onHide, onCapture}) {
         this._theme = theme;
         this._frame = OFFLINE_FRAME;
         this._layoutKey = '';
@@ -57,7 +59,7 @@ export class Card {
 
         this._send = send;
         this.companion = new Companion({send, theme, onMode: m => this._setMode(m)});
-        const opts = {send, theme, onHide};
+        const opts = {send, theme, onHide, onCapture};
         this.tiles = {
             now_playing: new NowPlaying(opts),
             timer: new TimerTile(opts),
@@ -66,6 +68,7 @@ export class Card {
             day: new DayTile(opts),
             weather: new WeatherTile(opts),
             play: new PlayTile(opts),
+            notes: new NotesTile(opts),
             toggles: new Toggles(opts),
         };
         this._containers = [];

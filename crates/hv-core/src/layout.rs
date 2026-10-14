@@ -40,6 +40,7 @@ pub struct Inputs {
     pub idle: bool,
     pub weather: bool,
     pub has_project: bool,
+    pub notes_today: bool,
     pub mode: Option<Mode>,
     /// A game is the focused window right now.
     pub playing_game: bool,
@@ -55,20 +56,22 @@ fn supports(id: &str, slot: Slot) -> bool {
         "day" => matches!(slot, Hero | Tall | Wide),
         "weather" => matches!(slot, Square | Wide),
         "play" => matches!(slot, Hero | Tall | Square | Wide),
+        "notes" => matches!(slot, Hero | Tall | Square | Wide),
         _ => false,
     }
 }
 
-/// How much picking a mode lifts the tiles that belong to it. Large enough to
-/// beat any context score, but a running timer (see below) still wins.
-const MODE_BOOST: u32 = 150;
+/// Picking a mode lifts the tiles that belong to it, by an amount large enough to
+/// beat any context score. A running timer (400) still wins.
+const BOOST: u32 = 150;
 
-fn mode_tiles(m: Mode) -> &'static [&'static str] {
+fn mode_boosts(m: Mode) -> &'static [(&'static str, u32)] {
     match m {
-        Mode::Listen => &["now_playing"],
-        Mode::Build => &["project", "assistant"],
-        Mode::Think => &["day"],
-        Mode::Play => &["play", "now_playing"],
+        Mode::Listen => &[("now_playing", BOOST)],
+        Mode::Build => &[("project", BOOST), ("assistant", BOOST)],
+        // Notes lead; the day summary supports.
+        Mode::Think => &[("notes", BOOST + 60), ("day", BOOST)],
+        Mode::Play => &[("play", BOOST), ("now_playing", BOOST)],
     }
 }
 
@@ -79,6 +82,8 @@ pub fn scores(i: &Inputs) -> Vec<(&'static str, u32)> {
         ("assistant", if i.ai_busy { 85 } else if i.tokens_today { 35 } else { 20 }),
         ("day", if i.idle { 75 } else { 50 }),
     ];
+    // Capturing a thought is always one tap away, so notes is always a candidate.
+    v.push(("notes", if i.notes_today { 40 } else { 18 }));
     if i.has_project {
         v.push(("project", if i.working { 80 } else { 40 }));
     }
@@ -95,8 +100,8 @@ pub fn scores(i: &Inputs) -> Vec<(&'static str, u32)> {
     }
     if let Some(m) = i.mode {
         for (id, s) in v.iter_mut() {
-            if mode_tiles(m).contains(id) {
-                *s += MODE_BOOST;
+            if let Some((_, extra)) = mode_boosts(m).iter().find(|(t, _)| t == id) {
+                *s += extra;
             }
         }
     }
@@ -190,7 +195,7 @@ mod tests {
         let base = Inputs { playing: true, has_track: true, working: true, ai_busy: true, play_today: true, has_project: true, ..Default::default() };
         let hero = |mode| rank(&Inputs { mode: Some(mode), ..base.clone() })[0].id;
         assert_eq!(hero(Mode::Listen), "now_playing");
-        assert_eq!(hero(Mode::Think), "day");
+        assert_eq!(hero(Mode::Think), "notes");
         assert!(["project", "assistant"].contains(&hero(Mode::Build)));
         assert!(["play", "now_playing"].contains(&hero(Mode::Play)));
     }
@@ -223,6 +228,7 @@ mod tests {
                 playing_game: bits & 256 != 0,
                 play_today: bits & 256 != 0,
                 has_project: bits & 32 != 0,
+                notes_today: bits & 64 != 0,
                 mode: None,
             };
             for p in rank(&i) {
