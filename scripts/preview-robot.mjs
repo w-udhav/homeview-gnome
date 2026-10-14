@@ -27,8 +27,16 @@ class SvgCtx {
 const out = process.argv[2] || 'robot-preview.svg';
 const base = {eye: 0.95, px: 0, py: 0, brow: 0, mouth: 0.1, mouth_open: 0, blush: 0, breathe: 0.2, tilt: 0, hue: 195, playing: false, llm: false, offline: false};
 const poses = Object.keys(POSE_LABEL);
+// Mid-animation values the daemon would send for the idle-life poses.
+const MID = {
+    doze: {eye: 0.35, py: 0.5},
+    yawn: {eye: 0, mouth_open: 0.9, brow: 0.5, py: -0.4},
+    wake: {eye: 0.45, px: 0.2, py: 0.1, mouth: 0.25},
+    read: {px: -0.3, py: 0.4},
+    browse: {px: 0.2, py: 0.4},
+};
 const variants = [
-    ...poses.map(p => ({label: p, f: {...base, pose: p}, t: 0.4})),
+    ...poses.map(p => ({label: p, f: {...base, pose: p, ...MID[p]}, t: 0.4})),
     {label: 'idle + music', f: {...base, pose: 'idle', playing: true, hue: 145, mouth: 0.7}, t: 0.4},
     {label: 'work + music', f: {...base, pose: 'work', playing: true, hue: 300}, t: 0.4},
     {label: 'offline', f: {...base, pose: 'sleep', offline: true}, t: 0.4},

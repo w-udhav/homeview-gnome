@@ -154,6 +154,9 @@ pub struct Face {
 pub fn pose(eng: &Engine, now: f64) -> &'static str {
     if now < eng.cheer_until {
         "cheer"
+    } else if let Some(p) = eng.idler.waking_pose().filter(|_| !eng.ctx.idle) {
+        // Back from a nap: a yawn, then eyes opening slowly, then the wave.
+        p
     } else if now < eng.wave_until {
         "wave"
     } else if now < eng.sideeye_until {
@@ -171,9 +174,21 @@ pub fn pose(eng: &Engine, now: f64) -> &'static str {
             Category::Read => "read",
             Category::Social => "social",
             Category::Play => "play",
-            Category::Other => "idle",
+            Category::Other => eng.idler.pose().unwrap_or("idle"),
         }
     }
+}
+
+/// True when nothing is claiming the face, so it may wander off on its own.
+fn unoccupied(eng: &Engine, now: f64) -> bool {
+    !eng.ctx.idle
+        && !eng.ctx.playing
+        && !eng.llm_busy()
+        && !eng.ctx.timer.running
+        && eng.ctx.category() == Category::Other
+        && now >= eng.cheer_until
+        && now >= eng.wave_until
+        && now >= eng.sideeye_until
 }
 
 /// Track tint, kept to calm cool hues (cyan through violet) so a song never
@@ -217,6 +232,13 @@ impl Face {
     pub fn update(&mut self, eng: &mut Engine, now: f64, dt: f32) {
         let m = eng.mood;
         let sleepy = m.sleepiness;
+
+        // Idle life: reading, surfing, dozing off. A doze cut short startles.
+        let free = unoccupied(eng, now);
+        let rng = &mut self.rng;
+        if eng.idler.tick(free, now, &mut || rng.next()) {
+            eng.bounce = true;
+        }
 
         if eng.bounce {
             eng.bounce = false;
@@ -270,6 +292,7 @@ impl Face {
         tilt += sleepy * 6.0 * ((now * 0.3).sin() as f32 * 0.5 + 0.5);
         self.tilt.target = tilt;
         self.bounce.target = 0.0;
+        self.act_out(eng, now, base_open);
 
         // Tint follows the track; desaturates when there's nothing playing.
         if let Some((t, a)) = &eng.ctx.track {
@@ -285,6 +308,59 @@ impl Face {
             s.step(dt);
         }
         self.breathe = ((now * std::f64::consts::TAU / 4.0).sin() as f32) * 0.5 + 0.5;
+    }
+
+    /// Pose-specific motion layered over the mood-driven targets.
+    fn act_out(&mut self, eng: &Engine, now: f64, base_open: f32) {
+        let prog = eng.idler.progress(now);
+        let t = now as f32;
+        match pose(eng, now) {
+            "doze" => {
+                // Eyelids sink, head nods lower and lower.
+                self.eye.target = (base_open * (1.0 - 0.8 * prog)).max(0.08);
+                self.py.target = 0.2 + 0.5 * prog + 0.25 * prog * (t * 2.2).sin();
+                self.px.target = 0.0;
+                self.mouth.target = 0.1;
+                self.tilt.target += 6.0 * prog;
+            }
+            "yawn" => {
+                let bell = (std::f32::consts::PI * prog).sin();
+                self.eye.target = 0.0;
+                self.mouth_open.target = bell.powf(0.7);
+                self.brow.target = 0.7 * bell;
+                self.py.target = -0.5 * bell;
+                self.px.target = 0.0;
+                self.tilt.target -= 4.0 * bell;
+            }
+            "wake" => {
+                // Eyes open slowly, still a little glazed.
+                let ease = prog * prog * (3.0 - 2.0 * prog);
+                self.eye.target = base_open * ease;
+                self.blink_until = 0.0;
+                self.px.target = 0.3 * (t * 1.4).sin();
+                self.py.target = 0.1;
+                self.mouth_open.target = 0.0;
+                self.mouth.target = 0.25;
+            }
+            "read" => {
+                // Sweep along a line, snap back, step down a line; new page.
+                let col = (t * 0.8) % 1.0;
+                let row = ((t * 0.8).floor() as i32).rem_euclid(5) as f32;
+                self.px.target = -0.8 + 1.6 * col;
+                self.py.target = 0.2 + 0.12 * row;
+                self.eye.target = base_open * 0.8;
+            }
+            "browse" => {
+                // Scrolling up and down a page, now and then an "ooh".
+                self.py.target = 0.6 * (t * 1.1).sin();
+                self.px.target = 0.4 * (t * 0.5 + 1.0).sin();
+                self.eye.target = base_open.max(0.9);
+                if (t * 0.37).sin() > 0.92 {
+                    self.mouth_open.target = 0.2;
+                }
+            }
+            _ => {}
+        }
     }
 
     pub fn frame(&self, eng: &Engine, goal: u64, now: f64) -> Frame {
@@ -423,6 +499,46 @@ mod tests {
             f.update(&mut eng, i as f64 / 30.0, 1.0 / 30.0);
         }
         assert!(f.px.x < -0.7);
+    }
+
+    #[test]
+    fn unoccupied_face_wanders_and_wakes_gently() {
+        let mut e = eng();
+        let mut f = Face::new(7);
+        let dt = 1.0 / 30.0;
+        let mut seen: Vec<&str> = Vec::new();
+        let mut max_open_step = 0.0f32;
+        let mut prev = f.eye.x;
+        for i in 0..(30 * 60 * 15) {
+            let now = i as f64 * dt as f64;
+            f.update(&mut e, now, dt);
+            let p = pose(&e, now);
+            if seen.last() != Some(&p) {
+                seen.push(p);
+            }
+            if p == "wake" {
+                max_open_step = max_open_step.max(f.eye.x - prev);
+            }
+            prev = f.eye.x;
+        }
+        for want in ["read", "browse", "doze", "sleep", "yawn", "wake"] {
+            assert!(seen.contains(&want), "never showed {want}: {seen:?}");
+        }
+        // Eyes open gradually: never more than a few percent per frame.
+        assert!(max_open_step < 0.08, "woke too abruptly: {max_open_step}");
+    }
+
+    #[test]
+    fn working_never_wanders() {
+        use crate::event::Event;
+        let mut e = eng();
+        e.apply(&Event::Focus { app: "kitty".into(), title: String::new() }, 0.0);
+        let mut f = Face::new(7);
+        for i in 0..(30 * 60 * 5) {
+            let now = i as f64 / 30.0;
+            f.update(&mut e, now, 1.0 / 30.0);
+            assert_eq!(pose(&e, now), "work");
+        }
     }
 
     #[test]

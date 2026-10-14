@@ -17,6 +17,10 @@ export const POSE_LABEL = {
     think: 'Waiting on the AI',
     watch: 'Watching something',
     read: 'Reading',
+    browse: 'Browsing the web',
+    doze: 'Getting sleepy',
+    yawn: 'Yawning',
+    wake: 'Waking up',
     social: 'Scrolling',
     sideeye: 'Looking around',
     sleep: 'Napping',
@@ -206,7 +210,10 @@ export function drawScreen(cr, w, h, f, t, {scene = false, radius = null, bare =
     switch (pose) {
     case 'think': gx = 0.9; gy = -0.8; break;
     case 'watch': gx = 0; gy = -0.35; open = Math.max(open, 0.95); break;
-    case 'read': gx = 0.15; gy = 0.85; squint = 0.8; break;
+    case 'read': gx = f.px; gy = Math.max(f.py, 0.2); squint = 0.8; break;
+    case 'browse': gx = f.px; gy = f.py; open = Math.max(open, 0.9); break;
+    case 'doze': gx = f.px * 0.3; gy = f.py; squint = 0.85; break;
+    case 'wake': gx = f.px; gy = f.py; break;
     case 'social': gx = 0.5; gy = 0.8; break;
     case 'play': gx = 0; gy = -0.15; open = Math.max(open, 0.98); break;
     case 'work': gy = Math.max(gy, 0.1); squint = 0.72; break;
@@ -216,7 +223,8 @@ export function drawScreen(cr, w, h, f, t, {scene = false, radius = null, bare =
     const lookX = gx * u * 0.07 + sway * u * 0.03;
     const lookY = gy * u * 0.05;
 
-    const closed = pose === 'sleep' || f.offline;
+    const yawning = pose === 'yawn';
+    const closed = pose === 'sleep' || yawning || f.offline;
     const happy = pose === 'cheer' || pose === 'wave' || (pose === 'idle' && f.playing);
     const ew = rx;
 
@@ -248,12 +256,12 @@ export function drawScreen(cr, w, h, f, t, {scene = false, radius = null, bare =
             cr.fill();
         }
     }
-    if (!closed) {
-        const my = h * 0.72;
-        const mw = u * 0.075;
+    if (!closed || yawning) {
+        const my = h * (yawning ? 0.68 : 0.72);
+        const mw = u * (yawning ? 0.075 + 0.05 * f.mouth_open : 0.075);
         col(cr, coral, 1);
-        if (pose === 'cheer' || f.mouth_open > 0.05) {
-            const oh = u * (0.05 + 0.08 * Math.max(f.mouth_open, pose === 'cheer' ? 0.6 : 0));
+        if (pose === 'cheer' || yawning || f.mouth_open > 0.05) {
+            const oh = u * (yawning ? 0.04 + 0.2 * f.mouth_open : 0.05 + 0.08 * Math.max(f.mouth_open, pose === 'cheer' ? 0.6 : 0));
             cr.newPath();
             cr.moveTo(w / 2 - mw, my - oh * 0.4);
             cr.curveTo(w / 2 - mw, my + oh * 1.4, w / 2 + mw, my + oh * 1.4, w / 2 + mw, my - oh * 0.4);
@@ -292,6 +300,44 @@ export function drawScreen(cr, w, h, f, t, {scene = false, radius = null, bare =
         zee(cr, w - gs * 2.6, h * (0.42 - 0.2 * k), gs * (0.7 + 0.5 * k), eyeC, 1 - k * 0.8);
         const k2 = (t * 0.7 + 0.5) % 1;
         zee(cr, w - gs * 1.5, h * (0.3 - 0.15 * k2), gs * (0.5 + 0.4 * k2), eyeC, 1 - k2 * 0.8);
+    } else if (pose === 'read') {
+        // A small open book, pages fanning with the gaze.
+        const bw = gs * 0.6, bh = gs * 0.55, bx = w - bw * 2 - 1.5, by = h * 0.06;
+        col(cr, [1, 1, 1], 0.88);
+        for (const side of [-1, 1]) {
+            cr.newPath();
+            cr.moveTo(bx + bw, by + bh * 0.1);
+            cr.lineTo(bx + bw + side * bw, by);
+            cr.lineTo(bx + bw + side * bw, by + bh * 0.9);
+            cr.lineTo(bx + bw, by + bh);
+            cr.closePath();
+            cr.fill();
+        }
+        col(cr, [0.015, 0.015, 0.02], 0.9);
+        cr.setLineWidth(Math.max(1, gs * 0.09));
+        cr.newPath();
+        cr.moveTo(bx + bw, by + bh * 0.1);
+        cr.lineTo(bx + bw, by + bh);
+        cr.stroke();
+    } else if (pose === 'browse') {
+        // A globe: ring, meridian and equator.
+        const gr = gs * 0.5, gx0 = w - gr - 1.5, gy0 = h * 0.2;
+        col(cr, [0.5, 0.78, 1], 0.95);
+        cr.setLineWidth(Math.max(1, gs * 0.13));
+        ellipse(cr, gx0, gy0, gr, gr);
+        cr.stroke();
+        ellipse(cr, gx0, gy0, gr * 0.42, gr);
+        cr.stroke();
+        cr.newPath();
+        cr.moveTo(gx0 - gr, gy0);
+        cr.lineTo(gx0 + gr, gy0);
+        cr.stroke();
+    } else if (pose === 'doze') {
+        const k = (t * 0.8) % 1;
+        zee(cr, w - gs * 1.5, h * (0.3 - 0.12 * k), gs * (0.4 + 0.3 * k), eyeC, 0.2 + 0.5 * k);
+    } else if (pose === 'yawn') {
+        // A tear squeezed out by the stretch.
+        drop(cr, w / 2 + sep + ew * 1.1, h * 0.58, gs * 0.3, [0.5, 0.78, 1], 0.85);
     } else if (pose === 'sideeye') {
         drop(cr, w - gs * 1.3, h * 0.3 + (t * 2 % 1) * u * 0.06, gs * 0.45, [0.5, 0.78, 1], 0.9);
     } else if (pose === 'watch' && big) {

@@ -1,6 +1,7 @@
 pub mod config;
 pub mod event;
 pub mod face;
+pub mod idle;
 pub mod layout;
 pub mod mode;
 pub mod mood;

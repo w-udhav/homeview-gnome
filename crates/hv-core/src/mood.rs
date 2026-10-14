@@ -166,6 +166,7 @@ pub struct Engine {
     pub sideeye_until: f64,
     pub wave_until: f64,
     pub cheer_until: f64,
+    pub idler: crate::idle::Idler,
     pub timer_done_until: f64,
     pub bounce: bool,
     voice: Voice,
@@ -186,6 +187,7 @@ impl Engine {
             sideeye_until: 0.0,
             wave_until: 0.0,
             cheer_until: 0.0,
+            idler: Default::default(),
             timer_done_until: 0.0,
             bounce: false,
             voice: Voice::default(),
@@ -292,7 +294,8 @@ impl Engine {
                     if now - self.idle_since >= 120.0 {
                         self.mood.energy += 0.5;
                         self.mood.sleepiness -= 0.3;
-                        self.wave_until = now + 2.5;
+                        self.idler.begin_waking(now);
+                        self.wave_until = now + 5.8 + 2.5;
                         self.say(Cue::BackFromIdle, now);
                     }
                 }
