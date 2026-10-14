@@ -97,6 +97,8 @@ The Project tile follows your newest Claude Code session (its working directory,
 
 Press **Super+Alt+N** (or run `hv capture`) to save a thought without leaving what you are doing. Tags like `#idea` and `#next` are picked up, and each note remembers the song and project of the moment. `hv note "text"`, `hv export` (markdown) and `hv forget today|all` work from the terminal. The shortcut is loaded at login; until then use `hv capture`.
 
+**Voice notes.** `hv voice [seconds]` records from the default microphone (up to 15 s), transcribes it locally with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and saves the text as a note. Run it again to stop early; bind it to a key in GNOME Settings. Audio is deleted right after transcription and never leaves your machine. It needs `whisper-cli` on your `PATH` and a model at `~/.local/share/homeview/models/ggml-base.en.bin` (override with `HV_WHISPER_MODEL` / `HV_WHISPER_BIN`).
+
 ### Memory (opt in)
 
 `hv source memory on` keeps a local timeline of songs you played for 30 seconds or more, commits, project switches, finished AI tasks, timers and focus blocks, shown in the Your day tile next to your notes. It is **off by default**. With a model set under `[ollama]`, the Assistant's **Recall** button (or `hv recall`, `hv ask "..."`) answers questions about your day using only that local timeline.
@@ -132,7 +134,7 @@ copies your edited files over and tells the running shell to load them from a fr
 
 ## CLI
 
-`hv emit …`, `hv mode <listen|build|think|play|auto>`, `hv note <text>`, `hv capture`, `hv ask <question>`, `hv recall`, `hv timeline`, `hv export`, `hv forget <today|all>`, `hv open`, `hv timer <15m|pause|resume|cancel|add 5m>`, `hv media <play|next|prev|seek N>`, `hv source <mpris|focus|browser|llm|ollama> <on|off>`, `hv hide|show|toggle`, `hv say <text>`, `hv today`, `hv status`, `hv reload`.
+`hv emit …`, `hv mode <listen|build|think|play|auto>`, `hv note <text>`, `hv capture`, `hv voice [secs]`, `hv ask <question>`, `hv recall`, `hv timeline`, `hv export`, `hv forget <today|all>`, `hv open`, `hv timer <15m|pause|resume|cancel|add 5m>`, `hv media <play|next|prev|seek N>`, `hv source <mpris|focus|browser|llm|ollama> <on|off>`, `hv hide|show|toggle`, `hv say <text>`, `hv today`, `hv status`, `hv reload`.
 
 ## Test
 

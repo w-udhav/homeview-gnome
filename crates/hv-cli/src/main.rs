@@ -51,6 +51,7 @@ fn usage() -> ! {
   hv source <mpris|focus|browser|llm|ollama> <on|off>
   hv note <text>      save a thought (use #tags; #next sets your next task)
   hv capture          open the quick-capture box in the popup UI
+  hv voice [secs]     speak a note (whisper.cpp, local); run again to stop early
   hv ask <question>   ask your local assistant about your day (needs [ollama] model)
   hv recall           same, asking what you were working on and listening to today
   hv timeline         print today's timeline (JSON)
@@ -200,6 +201,7 @@ fn main() {
                 std::process::exit(1);
             }
         },
+        Some("voice") => voice(args.get(1).and_then(|s| s.parse().ok()).unwrap_or(15)),
         Some("capture") => {
             send_line(&json!({"t": "capture"}));
         }
@@ -267,4 +269,88 @@ mod tests {
         assert_eq!(parse_duration("5x"), None);
         assert_eq!(parse_duration("0m"), None);
     }
+}
+
+fn notify(msg: &str) {
+    let _ = std::process::Command::new("notify-send")
+        .args(["-a", "Homeview", "-t", "2500", "Voice note", msg])
+        .status();
+}
+
+fn data_dir() -> std::path::PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
+        .join("homeview")
+}
+
+/// Record from the default microphone, transcribe locally with whisper.cpp and
+/// save the text as a note. A second call while recording stops it early.
+/// Audio is written to the runtime dir and deleted straight after.
+fn voice(max_secs: u64) {
+    let run = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| "/tmp".into());
+    let pidfile = run.join("homeview-voice.pid");
+    if let Some(pid) = std::fs::read_to_string(&pidfile).ok().and_then(|s| s.trim().parse::<u32>().ok()) {
+        if std::path::Path::new(&format!("/proc/{pid}")).exists() {
+            let _ = std::fs::write(run.join("homeview-voice.stop"), "");
+            return;
+        }
+    }
+    let model = std::env::var_os("HV_WHISPER_MODEL")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| data_dir().join("models/ggml-base.en.bin"));
+    let bin = std::env::var("HV_WHISPER_BIN").unwrap_or_else(|_| "whisper-cli".into());
+    if !model.exists() {
+        eprintln!("hv: whisper model not found at {} (set HV_WHISPER_MODEL)", model.display());
+        notify("Voice model not installed. See the README.");
+        std::process::exit(1);
+    }
+    let wav = run.join("homeview-voice.wav");
+    let mut rec = match std::process::Command::new("pw-record")
+        .args(["--rate", "16000", "--channels", "1", "--format", "s16"])
+        .arg(&wav)
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("hv: cannot record (pw-record): {e}");
+            std::process::exit(1);
+        }
+    };
+    let _ = std::fs::write(&pidfile, std::process::id().to_string());
+    let _ = std::fs::remove_file(run.join("homeview-voice.stop"));
+    notify("Listening... run again to stop");
+    let start = std::time::Instant::now();
+    let stop_file = run.join("homeview-voice.stop");
+    while start.elapsed().as_secs() < max_secs && !stop_file.exists() {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let _ = std::fs::remove_file(&stop_file);
+    let _ = std::process::Command::new("kill").args(["-INT", &rec.id().to_string()]).status();
+    let _ = rec.wait();
+    let _ = std::fs::remove_file(&pidfile);
+    let out = std::process::Command::new(&bin)
+        .args(["-m"])
+        .arg(&model)
+        .args(["-f"])
+        .arg(&wav)
+        .args(["-nt", "-np"])
+        .output();
+    let _ = std::fs::remove_file(&wav);
+    let text = match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        _ => {
+            eprintln!("hv: transcription failed (is {bin} installed?)");
+            notify("Transcription failed");
+            std::process::exit(1);
+        }
+    };
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() || text.starts_with('[') {
+        notify("Didn't catch that");
+        return;
+    }
+    send_line(&json!({"t": "note", "text": text}));
+    notify(&text);
 }
