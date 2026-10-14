@@ -102,12 +102,19 @@ export function artPalette(path) {
  * St cannot "cover" a background and does not clip one that overflows, so the
  * full-bleed tiles need an image of exactly their aspect ratio.
  */
+// Fit the cover to a w x h tile. Sharp art is cropped to fill it. Small art
+// (browsers often hand over a 60px thumbnail) would be magnified into mush, so
+// it is shown whole and centred over a blurred, stretched copy of itself.
 export function cropToTile(path, w, h) {
-    const out = `${path}-${w}x${h}.png`;
+    const out = `${path}-${w}x${h}-v2.png`;
     if (GLib.file_test(out, GLib.FileTest.EXISTS))
         return out;
     try {
-        const src = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 1000, 1000, true);
+        const [, iw, ih] = GdkPixbuf.Pixbuf.get_file_info(path);
+        const small = Math.min(iw, ih) < Math.min(w, h) * 1.5;
+        const src = small
+            ? GdkPixbuf.Pixbuf.new_from_file(path)
+            : GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 1000, 1000, true);
         const sw = src.get_width(), sh = src.get_height();
         const want = w / h;
         let cw = sw, ch = sh;
@@ -116,7 +123,19 @@ export function cropToTile(path, w, h) {
         else
             ch = Math.round(sw / want);
         const sub = src.new_subpixbuf(Math.floor((sw - cw) / 2), Math.floor((sh - ch) / 2), cw, ch);
-        const scaled = sub.scale_simple(w * 2, h * 2, GdkPixbuf.InterpType.BILINEAR);
+        let scaled;
+        if (small) {
+            // Blur by shrinking hard and stretching back up.
+            const tiny = sub.scale_simple(Math.max(4, Math.round(w / 24)), Math.max(4, Math.round(h / 24)), GdkPixbuf.InterpType.BILINEAR);
+            scaled = tiny.scale_simple(w * 2, h * 2, GdkPixbuf.InterpType.BILINEAR);
+            const side = h * 2;
+            const art = src.scale_simple(side, Math.round(side * sh / sw), GdkPixbuf.InterpType.HYPER);
+            const ax = Math.round((w * 2 - art.get_width()) / 2), ay = Math.round((h * 2 - art.get_height()) / 2);
+            art.composite(scaled, Math.max(0, ax), Math.max(0, ay), Math.min(art.get_width(), w * 2), Math.min(art.get_height(), h * 2),
+                ax, ay, 1, 1, GdkPixbuf.InterpType.BILINEAR, 255);
+        } else {
+            scaled = sub.scale_simple(w * 2, h * 2, GdkPixbuf.InterpType.BILINEAR);
+        }
         scaled.savev(out, 'png', [], []);
         return out;
     } catch (e) {
