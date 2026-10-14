@@ -164,6 +164,12 @@ class HomeviewIndicator extends PanelMenu.Button {
 
     _refreshToday() {
         this._client?.send({t: 'today'});
+        this._client?.send({t: 'timeline'});
+    }
+
+    setTimeline(t) {
+        if (!this._dead)
+            this._card.setTimeline(t);
     }
 
     _cancelClose() {
@@ -355,6 +361,8 @@ export default class HomeviewExtension extends Extension {
             this._ind?.setFrame(msg);
         else if (msg.t === 'today')
             this._ind?.setToday(msg);
+        else if (msg.t === 'timeline')
+            this._ind?.setTimeline(msg);
         else if (msg.t === 'capture_open')
             this._ind?.openCapture();
         else if (msg.t === 'reload_ui')

@@ -51,6 +51,10 @@ fn usage() -> ! {
   hv source <mpris|focus|browser|llm|ollama> <on|off>
   hv note <text>      save a thought (use #tags; #next sets your next task)
   hv capture          open the quick-capture box in the popup UI
+  hv ask <question>   ask your local assistant about your day (needs [ollama] model)
+  hv recall           same, asking what you were working on and listening to today
+  hv timeline         print today's timeline (JSON)
+  hv source memory on|off   record songs, commits and milestones on a local timeline
   hv forget <today|all>   delete saved notes
   hv export           print your notes as markdown
   hv mode <listen|build|think|play|auto>
@@ -183,6 +187,19 @@ fn main() {
         Some("note") if args.len() >= 2 => {
             send_line(&json!({"t": "note", "text": args[1..].join(" ")}));
         }
+        Some("ask") if args.len() >= 2 => {
+            send_line(&json!({"t": "ask", "question": args[1..].join(" ")}));
+        }
+        Some("recall") => {
+            send_line(&json!({"t": "ask", "question": "What was I working on and listening to today?"}));
+        }
+        Some("timeline") => match request(&json!({"t": "timeline"})) {
+            Some(l) => println!("{l}"),
+            None => {
+                eprintln!("hv: homeviewd is not running");
+                std::process::exit(1);
+            }
+        },
         Some("capture") => {
             send_line(&json!({"t": "capture"}));
         }

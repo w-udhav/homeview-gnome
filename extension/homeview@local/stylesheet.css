@@ -212,3 +212,10 @@
 .hv-capture.hv-dark .hv-capture-entry { background-color: rgba(255, 255, 255, 0.10); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.14); }
 .hv-capture.hv-light .hv-capture-entry { background-color: rgba(0, 0, 0, 0.06); color: #16161b; caret-color: #16161b; border: 1px solid rgba(0, 0, 0, 0.12); }
 .hv-capture-entry:focus { box-shadow: inset 0 0 0 2px rgba(120, 170, 255, 0.95); }
+
+/* timeline moments and the assistant's recall */
+.hv-moments { spacing: 2px; padding-top: 4px; }
+.hv-moment { spacing: 8px; }
+.hv-moment-glyph { font-size: 11px; }
+.hv-moment-text { font-size: 13px; font-weight: 600; }
+.hv-recall { font-size: 15px; font-weight: 600; padding: 4px 0; }

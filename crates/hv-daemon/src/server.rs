@@ -16,6 +16,9 @@ pub enum Input {
     Ev(Event),
     Today(oneshot::Sender<String>),
     Export(oneshot::Sender<String>),
+    Timeline(oneshot::Sender<String>),
+    /// The assistant's answer arriving from its background task.
+    RecallDone(Option<String>),
     Reload,
 }
 
@@ -91,6 +94,15 @@ async fn handle(stream: UnixStream, tx: mpsc::Sender<Input>, frames: Frames) {
             Some("capture") => {
                 // `hv capture` (or a shortcut bound to it): ask the UI to open its entry.
                 let _ = frames.send(Arc::new(r#"{"t":"capture_open"}"#.to_string()));
+            }
+            Some("timeline") => {
+                let (o, r) = oneshot::channel();
+                if tx.send(Input::Timeline(o)).await.is_err() {
+                    break;
+                }
+                if let Ok(j) = r.await {
+                    let _ = out_tx.send(j).await;
+                }
             }
             Some("export") => {
                 let (o, r) = oneshot::channel();

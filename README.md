@@ -68,21 +68,38 @@ Load `browser/extension` (unpacked in Chromium-family, temporary add-on in Firef
 
 ## The popup
 
-A bento grid of frosted-glass tiles. The glass blurs whatever is behind it, windows included, and follows your light/dark setting.
+A bento grid of frosted-glass tiles. The glass blurs whatever is behind it, windows included, and follows your light/dark setting. A small companion strip at the top shows the face, what it sees, and the four modes.
 
 The daemon ranks what matters right now and decides which tile gets the big slot, so the popup changes with what you are doing:
 
 | Right now | Big tile |
 |---|---|
-| A timer is running | Timer (the orange tick ring) |
+| A timer is running | Timer |
 | Music is playing | Now Playing |
-| An AI agent is working | AI activity |
-| You are in a work app | Focus (current streak, today's work) |
+| An AI agent is working | Assistant |
+| You are in a work app | Project |
+| You are in a game | Play |
 | You are idle | Your day |
 
-The next most relevant tiles fill the remaining slots (a tall one and two squares, then a strip). Weather only appears once you turn it on. The layout is decided when you open the popup, so tiles never move under your pointer.
+The layout is decided when you open the popup, so tiles never move under your pointer.
 
-Tiles: **Now Playing** (art, scrubber, transport over MPRIS), **Timer** (`hv timer 15m`), **Focus**, **AI activity**, **Your day**, **Weather** (opt in under `[weather]`), and a strip of toggles for music, browser and AI signals (saved to `config.toml`) plus hide.
+Tiles: **Now Playing** (cover fills the tile, scrubber, transport over MPRIS), **Timer**, **Project**, **Assistant**, **On my mind** (notes), **Your day** (timeline), **Play**, **Weather** (opt in), and a strip of toggles.
+
+### Modes
+
+Listen, Build, Think and Play bias the ranking toward the tiles that belong to them (`hv mode build`, or the buttons in the strip; tap the active one to go back to auto). A mode never moves the layout on its own: Homeview only *suggests* a switch ("Switch to Build?") when your context differs from the mode you picked. A running timer always wins.
+
+### Project
+
+The Project tile follows your newest Claude Code session (its working directory, resolved to the git repository root), or a directory you pin under `[projects]`. It shows the branch, changed files, last commit, your next task (the first unchecked `- [ ]` in `NEXT.md`, `TODO.md` or `ROADMAP.md`, or a note tagged `#next`), how long you have been in flow, and, if you set `[projects] editor`, an "Open in editor" button.
+
+### Quick capture
+
+Press **Super+Alt+N** (or run `hv capture`) to save a thought without leaving what you are doing. Tags like `#idea` and `#next` are picked up, and each note remembers the song and project of the moment. `hv note "text"`, `hv export` (markdown) and `hv forget today|all` work from the terminal. The shortcut is loaded at login; until then use `hv capture`.
+
+### Memory (opt in)
+
+`hv source memory on` keeps a local timeline of songs you played for 30 seconds or more, commits, project switches, finished AI tasks, timers and focus blocks, shown in the Your day tile next to your notes. It is **off by default**. With a model set under `[ollama]`, the Assistant's **Recall** button (or `hv recall`, `hv ask "..."`) answers questions about your day using only that local timeline.
 
 ## Developing the UI without logging out
 
@@ -104,7 +121,10 @@ copies your edited files over and tells the running shell to load them from a fr
 
 ## Privacy
 
-- Aggregates only (minutes per category, token totals, focus blocks, hourly mood). No raw activity log.
+- By default only aggregates are stored (minutes per category, token totals, focus blocks, hourly mood). No raw activity log.
+- **Notes** you capture are stored locally with their tags and the song and project of the moment, because you typed them on purpose. `hv forget` deletes them.
+- **Memory** (off by default) stores song titles, commit subjects and milestones locally. `hv source memory off` stops it, `hv forget all` erases it.
+- The Project tile reads your newest Claude Code session folder and runs read-only `git` commands there.
 - Domains, never URLs. Window titles are used for classification in memory and never stored.
 - Every source can be switched off; the socket is user-only (0600).
 - **Weather** is the one exception: when you enable it, your coordinates go to Open-Meteo. It is off by default.
@@ -112,7 +132,7 @@ copies your edited files over and tells the running shell to load them from a fr
 
 ## CLI
 
-`hv emit …`, `hv timer <15m|pause|resume|cancel|add 5m>`, `hv media <play|next|prev|seek N>`, `hv source <mpris|focus|browser|llm|ollama> <on|off>`, `hv hide|show|toggle`, `hv say <text>`, `hv today`, `hv status`, `hv reload`.
+`hv emit …`, `hv mode <listen|build|think|play|auto>`, `hv note <text>`, `hv capture`, `hv ask <question>`, `hv recall`, `hv timeline`, `hv export`, `hv forget <today|all>`, `hv open`, `hv timer <15m|pause|resume|cancel|add 5m>`, `hv media <play|next|prev|seek N>`, `hv source <mpris|focus|browser|llm|ollama> <on|off>`, `hv hide|show|toggle`, `hv say <text>`, `hv today`, `hv status`, `hv reload`.
 
 ## Test
 

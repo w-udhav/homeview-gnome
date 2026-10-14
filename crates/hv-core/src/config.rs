@@ -9,11 +9,13 @@ pub struct Sources {
     pub browser: bool,
     pub llm: bool,
     pub ollama: bool,
+    /// Remember songs, commits and milestones on a local timeline (off until you opt in).
+    pub memory: bool,
 }
 
 impl Default for Sources {
     fn default() -> Self {
-        Self { mpris: true, focus: true, browser: true, llm: true, ollama: true }
+        Self { mpris: true, focus: true, browser: true, llm: true, ollama: true, memory: false }
     }
 }
 

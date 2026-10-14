@@ -42,6 +42,8 @@ pub enum Event {
     Note { text: String },
     /// Delete saved notes: "today" or "all".
     Forget { what: String },
+    /// Ask the local assistant something about your day (needs [ollama] model).
+    Ask { question: String },
     /// Whether a local Ollama answers, and which model is loaded.
     Ollama { up: bool, model: String },
     Playback { playing: bool },
@@ -76,6 +78,7 @@ impl Event {
             | Event::OpenProject
             | Event::Note { .. }
             | Event::Forget { .. }
+            | Event::Ask { .. }
             | Event::Ollama { .. } => Source::Always,
         }
     }

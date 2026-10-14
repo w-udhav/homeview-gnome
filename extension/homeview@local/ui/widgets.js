@@ -26,6 +26,7 @@ export class BentoTile {
         this.slot = null;
         this.f = null;
         this.today = null;
+        this.timeline = null;
         this.actor = new St.BoxLayout({style_class: 'hv-tile', vertical: true, reactive: false});
     }
 
@@ -43,6 +44,14 @@ export class BentoTile {
             this.update(this.f);
         if (this.today)
             this.updateToday(this.today);
+        if (this.timeline)
+            this.updateTimeline(this.timeline);
+    }
+
+    setTimeline(t) {
+        this.timeline = t;
+        if (this.slot)
+            this.updateTimeline(t);
     }
 
     setFrame(f) {
@@ -60,6 +69,7 @@ export class BentoTile {
     build(_slot) {}
     update(_f) {}
     updateToday(_t) {}
+    updateTimeline(_t) {}
 }
 
 export const label = (text, cls, extra = {}) =>
@@ -89,7 +99,9 @@ export function onTap(actor, fn) {
             logError(e, 'homeview: tap handler failed');
         }
     };
-    actor.connect('clicked', fire);
+    // Plain actors (e.g. a whole tile) have no 'clicked' signal; only buttons do.
+    if (actor instanceof St.Button)
+        actor.connect('clicked', fire);
     actor.connect('button-press-event', () => {
         fire();
         return Clutter.EVENT_PROPAGATE;

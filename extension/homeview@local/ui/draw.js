@@ -208,3 +208,56 @@ export function drawSegments(cr, w, h, {segments = 10, progress = 0, active = fa
         cr.stroke();
     }
 }
+
+
+// --- timeline strip --------------------------------------------------------------
+
+/**
+ * A day as a line from 00:00 to 24:00 with one glyph per moment. The glyph's
+ * SHAPE says what it is (not colour alone): song = circle, commit = diamond,
+ * note = square, milestone = star. The current time is a thin marker.
+ */
+export function drawMoments(cr, w, h, moments, pal, nowHour) {
+    const padX = 8, mid = h / 2;
+    const x = hr => padX + (hr / 24) * (w - padX * 2);
+    rgba(cr, pal.grid);
+    cr.setLineWidth(1);
+    for (const hr of [0, 6, 12, 18, 24]) {
+        cr.newPath();
+        cr.moveTo(x(hr), mid - 8);
+        cr.lineTo(x(hr), mid + 8);
+        cr.stroke();
+    }
+    rgba(cr, pal.tickDim);
+    cr.setLineWidth(2);
+    cr.newPath();
+    cr.moveTo(x(0), mid);
+    cr.lineTo(x(24), mid);
+    cr.stroke();
+    if (nowHour !== undefined) {
+        rgba(cr, pal.text, 0.7);
+        cr.setLineWidth(1.5);
+        cr.newPath();
+        cr.moveTo(x(nowHour), mid - 12);
+        cr.lineTo(x(nowHour), mid + 12);
+        cr.stroke();
+    }
+    rgba(cr, pal.text, 1);
+    for (const m of moments) {
+        const hr = m.hour;
+        const cx = x(hr), r = 4.5;
+        cr.newPath();
+        if (m.kind === 'song') {
+            cr.arc(cx, mid, r, 0, 2 * Math.PI);
+        } else if (m.kind === 'commit') {
+            cr.moveTo(cx, mid - r - 1); cr.lineTo(cx + r + 1, mid); cr.lineTo(cx, mid + r + 1); cr.lineTo(cx - r - 1, mid); cr.closePath();
+        } else if (m.kind === 'note') {
+            cr.rectangle(cx - r + 0.5, mid - r + 0.5, 2 * r - 1, 2 * r - 1);
+        } else { // milestone: a four-point star
+            const q = r * 0.3;
+            cr.moveTo(cx, mid - r - 2); cr.lineTo(cx + q, mid - q); cr.lineTo(cx + r + 2, mid); cr.lineTo(cx + q, mid + q);
+            cr.lineTo(cx, mid + r + 2); cr.lineTo(cx - q, mid + q); cr.lineTo(cx - r - 2, mid); cr.lineTo(cx - q, mid - q); cr.closePath();
+        }
+        cr.fill();
+    }
+}

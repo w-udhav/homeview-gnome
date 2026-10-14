@@ -10,6 +10,18 @@ pub struct Memory {
     conn: Connection,
 }
 
+/// One entry on the timeline: a song, a commit, a note, a milestone.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Moment {
+    pub ts: i64,
+    /// song | commit | project | note | milestone
+    pub kind: String,
+    pub title: String,
+    pub detail: String,
+}
+
+const MAX_PER_DAY: i64 = 400;
+
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS notes (
     id INTEGER PRIMARY KEY,
@@ -20,6 +32,15 @@ CREATE TABLE IF NOT EXISTS notes (
     project TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS notes_ts ON notes(ts);
+CREATE TABLE IF NOT EXISTS moments (
+    id INTEGER PRIMARY KEY,
+    ts INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    project TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS moments_ts ON moments(ts);
 ";
 
 impl Memory {
@@ -85,9 +106,57 @@ impl Memory {
         }
     }
 
+    /// Record a moment unless the same thing was just recorded (within 5 minutes)
+    /// or the day is already full. Returns whether it was stored.
+    pub fn add_moment(&self, ts: i64, kind: &str, title: &str, detail: &str, project: &str) -> rusqlite::Result<bool> {
+        let recent: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM moments WHERE kind = ?1 AND title = ?2 AND ts >= ?3",
+            params![kind, title, ts - 300],
+            |r| r.get(0),
+        )?;
+        if recent > 0 {
+            return Ok(false);
+        }
+        let today: i64 = self.conn.query_row("SELECT COUNT(*) FROM moments WHERE ts >= ?1", params![ts - 86_400], |r| r.get(0))?;
+        if today >= MAX_PER_DAY {
+            return Ok(false);
+        }
+        self.conn.execute(
+            "INSERT INTO moments (ts, kind, title, detail, project) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![ts, kind, title, detail, project],
+        )?;
+        Ok(true)
+    }
+
+    /// Moments and notes in [from, to), oldest first.
+    pub fn timeline(&self, from: i64, to: i64) -> rusqlite::Result<Vec<Moment>> {
+        let mut out: Vec<Moment> = Vec::new();
+        let mut st = self.conn.prepare("SELECT ts, kind, title, detail FROM moments WHERE ts >= ?1 AND ts < ?2")?;
+        let rows = st.query_map(params![from, to], |r| Ok(Moment { ts: r.get(0)?, kind: r.get(1)?, title: r.get(2)?, detail: r.get(3)? }))?;
+        for r in rows {
+            out.push(r?);
+        }
+        let mut st = self.conn.prepare("SELECT ts, text, track FROM notes WHERE ts >= ?1 AND ts < ?2")?;
+        let rows = st.query_map(params![from, to], |r| Ok(Moment { ts: r.get(0)?, kind: "note".into(), title: r.get(1)?, detail: r.get(2)? }))?;
+        for r in rows {
+            out.push(r?);
+        }
+        out.sort_by_key(|m| m.ts);
+        Ok(out)
+    }
+
+    /// Delete moments at or after `since` (None deletes all). Returns how many.
+    pub fn forget_moments(&self, since: Option<i64>) -> rusqlite::Result<usize> {
+        match since {
+            Some(ts) => self.conn.execute("DELETE FROM moments WHERE ts >= ?1", params![ts]),
+            None => self.conn.execute("DELETE FROM moments", []),
+        }
+    }
+
     pub fn export_markdown(&self) -> rusqlite::Result<String> {
         let notes = self.rows("SELECT ts, text, tags, track FROM notes ORDER BY ts ASC, id ASC", [])?;
         let mut out = String::from("# Homeview notes\n\n");
+        let moments = self.timeline(0, i64::MAX).unwrap_or_default().into_iter().filter(|m| m.kind != "note").collect::<Vec<_>>();
         for n in notes {
             let when = chrono::DateTime::from_timestamp(n.ts, 0)
                 .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
@@ -97,6 +166,19 @@ impl Memory {
                 out.push_str(&format!("  (listening: {})", n.track));
             }
             out.push('\n');
+        }
+        if !moments.is_empty() {
+            out.push_str("\n## Timeline\n\n");
+            for m in moments {
+                let when = chrono::DateTime::from_timestamp(m.ts, 0)
+                    .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
+                    .unwrap_or_default();
+                out.push_str(&format!("- {when}  [{}] {}", m.kind, m.title));
+                if !m.detail.is_empty() {
+                    out.push_str(&format!(" ({})", m.detail));
+                }
+                out.push('\n');
+            }
         }
         Ok(out)
     }
@@ -159,6 +241,31 @@ mod tests {
         assert!(md.starts_with("# Homeview notes"));
         assert!(md.contains("an idea"));
         assert!(md.contains("listening: Song — Artist"));
+    }
+
+    #[test]
+    fn moments_dedupe_and_merge_with_notes_in_order() {
+        let m = Memory::in_memory().unwrap();
+        assert!(m.add_moment(1000, "song", "Like A God", "The Weeknd", "").unwrap());
+        // the same song again within 5 minutes is not a new moment
+        assert!(!m.add_moment(1100, "song", "Like A God", "The Weeknd", "").unwrap());
+        assert!(m.add_moment(1500, "commit", "Phase 4", "", "homeview").unwrap());
+        m.add_note(1200, "an idea", &[], "Like A God — The Weeknd", "").unwrap();
+        let t = m.timeline(0, 2000).unwrap();
+        let kinds: Vec<_> = t.iter().map(|x| x.kind.as_str()).collect();
+        assert_eq!(kinds, vec!["song", "note", "commit"]);
+        assert_eq!(t[1].detail, "Like A God — The Weeknd");
+        // a later repeat is allowed
+        assert!(m.add_moment(1400 + 400, "song", "Like A God", "The Weeknd", "").unwrap());
+    }
+
+    #[test]
+    fn forgetting_clears_moments_and_export_lists_them() {
+        let m = Memory::in_memory().unwrap();
+        m.add_moment(1_700_000_000, "milestone", "Claude finished a task", "took 3m", "").unwrap();
+        assert!(m.export_markdown().unwrap().contains("[milestone] Claude finished a task"));
+        assert_eq!(m.forget_moments(None).unwrap(), 1);
+        assert!(m.timeline(0, i64::MAX).unwrap().is_empty());
     }
 
     #[test]

@@ -184,4 +184,9 @@ export class Card {
         for (const tile of Object.values(this.tiles))
             tile.setToday(t);
     }
+
+    setTimeline(t) {
+        for (const tile of Object.values(this.tiles))
+            tile.setTimeline(t);
+    }
 }

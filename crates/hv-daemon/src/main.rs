@@ -23,6 +23,11 @@ struct Brain {
     face: Face,
     store: Store,
     memory: Memory,
+    track_since: Option<(Instant, String, bool)>,
+    last_project: Option<(String, i64)>,
+    last_done_seen: f64,
+    timer_done_seen: f64,
+    blocks_seen: u64,
     start: Instant,
     last_tick: Instant,
     secs: u64,
@@ -103,6 +108,11 @@ impl Brain {
             face: Face::new(seed),
             store,
             memory,
+            track_since: None,
+            last_project: None,
+            last_done_seen: -1.0,
+            timer_done_seen: 0.0,
+            blocks_seen: 0,
             start: Instant::now(),
             last_tick: Instant::now(),
             secs: 0,
@@ -152,11 +162,15 @@ impl Brain {
             }
             Event::Forget { what } => {
                 let since = if what == "all" { None } else { Some(start_of_today()) };
-                match self.memory.forget(since) {
-                    Ok(n) => eprintln!("forgot {n} notes"),
-                    Err(e) => eprintln!("forget: {e}"),
+                match (self.memory.forget(since), self.memory.forget_moments(since)) {
+                    (Ok(n), Ok(m)) => eprintln!("forgot {n} notes and {m} moments"),
+                    (Err(e), _) | (_, Err(e)) => eprintln!("forget: {e}"),
                 }
                 self.refresh_notes();
+                return;
+            }
+            Event::Ask { question } => {
+                self.ask(question);
                 return;
             }
             _ => {}
@@ -167,9 +181,118 @@ impl Brain {
         let now = self.now();
         let is_mode = matches!(ev, Event::Mode { .. });
         self.eng.apply(&ev, now);
+        match &ev {
+            Event::Track { title, artist, .. } => self.track_since = Some((Instant::now(), format!("{title}\u{1f}{artist}"), false)),
+            Event::Project { name, branch, commit, commit_ts, path, .. } => {
+                let changed_project = self.last_project.as_ref().map(|(p, _)| p != path).unwrap_or(false);
+                let new_commit = self.last_project.as_ref().map(|(p, t)| p == path && t != commit_ts).unwrap_or(false);
+                if changed_project {
+                    self.record("project", name, branch);
+                } else if new_commit && !commit.is_empty() {
+                    self.record("commit", commit, name);
+                }
+                self.last_project = Some((path.clone(), *commit_ts));
+            }
+            _ => {}
+        }
         if is_mode {
             save_mode(self.eng.ctx.mode);
         }
+    }
+
+    /// Add a moment to the timeline, only if you have turned memory on.
+    fn record(&self, kind: &str, title: &str, detail: &str) {
+        if !self.cfg.sources.memory {
+            return;
+        }
+        let project = self.eng.ctx.project.as_ref().map(|p| p.name.clone()).unwrap_or_default();
+        if let Err(e) = self.memory.add_moment(chrono::Utc::now().timestamp(), kind, title, detail, &project) {
+            eprintln!("memory: {e}");
+        }
+    }
+
+    /// Called once a second: songs that have played 30s, finished AI tasks, timers, focus blocks.
+    fn record_tick(&mut self) {
+        if !self.cfg.sources.memory {
+            return;
+        }
+        if let (Some((since, _, recorded)), Some((title, artist))) = (&mut self.track_since, self.eng.ctx.track.clone()) {
+            if !*recorded && self.eng.ctx.playing && since.elapsed() >= Duration::from_secs(30) {
+                *recorded = true;
+                self.record("song", &title, &artist);
+            }
+        }
+        if let Some((agent, dur, at)) = self.eng.ctx.last_done.clone() {
+            if at > self.last_done_seen {
+                self.last_done_seen = at;
+                if dur >= 60.0 {
+                    let a = agent.chars().next().map(|c| c.to_uppercase().collect::<String>() + &agent[1..]).unwrap_or(agent);
+                    self.record("milestone", &format!("{a} finished a task"), &format!("took {}m", (dur / 60.0).round() as u64));
+                }
+            }
+        }
+        if self.eng.timer_done_until > self.timer_done_seen {
+            self.timer_done_seen = self.eng.timer_done_until;
+            self.record("milestone", "Timer finished", "");
+        }
+        let blocks = self.store.get("focus_blocks") as u64;
+        if blocks > self.blocks_seen {
+            self.blocks_seen = blocks;
+            self.record("milestone", "Focus block done", "20 minutes");
+        }
+    }
+
+    /// Everything the timeline tile needs, as one JSON line.
+    fn timeline_json(&self) -> String {
+        let from = start_of_today();
+        let moments = if self.cfg.sources.memory { self.memory.timeline(from, from + 86_400).unwrap_or_default() } else { Vec::new() };
+        let count = |k: &str| moments.iter().filter(|m| m.kind == k).count();
+        let mut parts = Vec::new();
+        for (k, one, many) in [("song", "song", "songs"), ("commit", "commit", "commits"), ("note", "note", "notes"), ("milestone", "milestone", "milestones")] {
+            let n = count(k);
+            if n > 0 {
+                parts.push(format!("{n} {}", if n == 1 { one } else { many }));
+            }
+        }
+        serde_json::json!({
+            "t": "timeline",
+            "enabled": self.cfg.sources.memory,
+            "moments": moments,
+            "summary": parts.join(", "),
+        })
+        .to_string()
+    }
+
+    /// Ask the local model a question about your day. Answers arrive as Input::RecallDone.
+    fn ask(&mut self, question: &str) {
+        if self.eng.ctx.recall_busy {
+            return;
+        }
+        let o = &self.cfg.ollama;
+        if o.model.trim().is_empty() || !self.cfg.sources.ollama {
+            self.eng.ctx.recall = Some("Set a model under [ollama] in config.toml to use Recall.".into());
+            return;
+        }
+        let from = chrono::Utc::now().timestamp() - 86_400;
+        let mut log = String::new();
+        for m in self.memory.timeline(from, i64::MAX).unwrap_or_default().iter().rev().take(40).rev() {
+            let when = chrono::DateTime::from_timestamp(m.ts, 0)
+                .map(|d| d.with_timezone(&Local).format("%H:%M").to_string())
+                .unwrap_or_default();
+            log.push_str(&format!("- {when} {}: {}{}\n", m.kind, m.title, if m.detail.is_empty() { String::new() } else { format!(" ({})", m.detail) }));
+        }
+        if let Some(p) = &self.eng.ctx.project {
+            log.push_str(&format!("- now working in project {} on branch {}\n", p.name, p.branch));
+        }
+        log.push_str(&format!("- summary: {}\n", store::story(&self.store)));
+        let prompt = llm::ask_prompt(question, &log);
+        let (host, model) = (o.host.clone(), o.model.clone());
+        let tx = self.ev_tx.clone();
+        self.eng.ctx.recall_busy = true;
+        tokio::spawn(async move {
+            let answer = llm::generate(&host, &model, &prompt, 400).await;
+            let _ = tx.send(Input::RecallDone(answer)).await;
+        });
     }
 
     /// Save a captured thought together with the song and project of the moment.
@@ -223,6 +346,7 @@ impl Brain {
             "browser" => s.browser = on,
             "llm" => s.llm = on,
             "ollama" => s.ollama = on,
+            "memory" => s.memory = on,
             _ => return,
         }
         if let Err(e) = persist_source(&Config::path(), name, on) {
@@ -277,6 +401,8 @@ impl Brain {
             self.store.add("llm", 1.0);
         }
         self.eng.ctx.play_secs = self.store.get("cat.play");
+        self.eng.ctx.recall_ready = !self.cfg.ollama.model.trim().is_empty() && self.cfg.sources.ollama;
+        self.record_tick();
         if cat == Category::Work && !idle {
             self.work_streak += 1.0;
             self.away = 0.0;
@@ -418,6 +544,11 @@ async fn main() {
             Some(inp) = rx.recv() => match inp {
                 Input::Ev(e) => brain.on_event(e),
                 Input::Today(reply) => { let _ = reply.send(brain.today()); }
+                Input::Timeline(reply) => { let _ = reply.send(brain.timeline_json()); }
+                Input::RecallDone(ans) => {
+                    brain.eng.ctx.recall_busy = false;
+                    brain.eng.ctx.recall = Some(ans.unwrap_or_else(|| "I couldn't reach the local model.".to_string()));
+                }
                 Input::Export(reply) => { let _ = reply.send(brain.memory.export_markdown().unwrap_or_default()); }
                 Input::Reload => brain.reload(),
             },

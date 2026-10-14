@@ -8,6 +8,7 @@ focus = true     # focused app + idle, reported by the shell extension
 browser = true   # active-tab domain from the browser extension
 llm = true       # Claude Code / Codex session files and hooks
 ollama = true    # poll a local Ollama
+memory = false   # keep a local timeline of songs, commits and milestones (opt in)
 
 # Substring matches against "app title" or a domain. Social wins over watch,
 # watch over work, work over read.

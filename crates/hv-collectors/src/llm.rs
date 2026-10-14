@@ -176,11 +176,8 @@ pub async fn poll_ollama(tx: Sender<Event>, host: String) {
     }
 }
 
-/// Ask the local model for one short line. Returns None on any failure.
-pub async fn one_liner(host: &str, model: &str, summary: &str) -> Option<String> {
-    let prompt = format!(
-        "You are a tiny friendly desktop companion. In one short sentence (max 12 words, no emoji, no quotes), comment on the user's day so far: {summary}"
-    );
+/// One non-streaming completion from a local Ollama. None on any failure.
+pub async fn generate(host: &str, model: &str, prompt: &str, max_chars: usize) -> Option<String> {
     let body = serde_json::json!({"model": model, "prompt": prompt, "stream": false}).to_string();
     let resp = http::request(host, "POST", "/api/generate", Some(&body)).await.ok()?;
     let v: Value = serde_json::from_str(&resp).ok()?;
@@ -188,8 +185,25 @@ pub async fn one_liner(host: &str, model: &str, summary: &str) -> Option<String>
     if text.is_empty() {
         None
     } else {
-        Some(text.chars().take(120).collect())
+        Some(text.chars().take(max_chars).collect())
     }
+}
+
+/// Ask the local model for one short line.
+pub async fn one_liner(host: &str, model: &str, summary: &str) -> Option<String> {
+    let prompt = format!(
+        "You are a tiny friendly desktop companion. In one short sentence (max 12 words, no emoji, no quotes), comment on the user's day so far: {summary}"
+    );
+    generate(host, model, &prompt, 120).await
+}
+
+/// Answer a question using only the given log of the user's day.
+pub fn ask_prompt(question: &str, log: &str) -> String {
+    format!(
+        "You are the user's private, local assistant. Answer using only this log of their day. \
+         If the log doesn't say, say you don't know. Reply in at most two short sentences, plain text.\n\n\
+         Log:\n{log}\n\nQuestion: {question}"
+    )
 }
 
 #[cfg(test)]
@@ -212,6 +226,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(line_tokens(&v), 24);
+    }
+
+    #[test]
+    fn ask_prompt_contains_log_and_question() {
+        let p = ask_prompt("what did I do?", "- 10:00 song: A");
+        assert!(p.contains("- 10:00 song: A") && p.contains("Question: what did I do?"));
     }
 
     #[test]

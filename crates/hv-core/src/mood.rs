@@ -137,6 +137,11 @@ pub struct Context {
     pub notes_today: u32,
     /// Newest note tagged #next, used when the project has no task file.
     pub next_note: Option<String>,
+    /// The assistant's latest answer, and whether it is thinking right now.
+    pub recall: Option<String>,
+    pub recall_busy: bool,
+    /// A model is configured, so Recall can work.
+    pub recall_ready: bool,
 }
 
 impl Context {
@@ -238,7 +243,7 @@ impl Engine {
                 });
             }
             Event::Ollama { up, model } => self.ctx.ollama = (*up, model.clone()),
-            Event::OpenProject | Event::Note { .. } | Event::Forget { .. } => {}
+            Event::OpenProject | Event::Note { .. } | Event::Forget { .. } | Event::Ask { .. } => {}
             Event::Timer { action, secs } => self.ctx.timer.apply(action, *secs),
             Event::Weather { temp, code, hi, lo } => {
                 self.ctx.weather = Some(weather::frame(*temp, *code, *hi, *lo));

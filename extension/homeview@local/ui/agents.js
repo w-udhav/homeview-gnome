@@ -2,7 +2,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
-import {BentoTile, cap, compact, fmtAgo, fmtDur, label} from './widgets.js';
+import {BentoTile, cap, compact, fmtAgo, fmtDur, label, textButton} from './widgets.js';
 
 export class AgentsTile extends BentoTile {
     constructor(opts) {
@@ -54,6 +54,7 @@ export class AgentsTile extends BentoTile {
     }
 
     build(slot) {
+        this._recall = this._recallBtn = null;
         this._rowMap = new Map();
         this._rowsBox = this._barW = this._barFill = this._big = this._cap = this._headline = this._total = this._last = this._line = null;
 
@@ -63,8 +64,17 @@ export class AgentsTile extends BentoTile {
             this.actor.add_child(this._headline);
             this._big = label('', 'hv-big-num');
             this.actor.add_child(this._big);
-            this._total = label('', 'hv-small');
-            this.actor.add_child(this._total);
+            this._recall = label('', 'hv-recall');
+            this._recall.clutter_text.line_wrap = true;
+            this._recall.clutter_text.ellipsize = 3;
+            this._recall.hide();
+            this.actor.add_child(this._recall);
+            const trow = new St.BoxLayout();
+            this._total = label('', 'hv-small', {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            trow.add_child(this._total);
+            this._recallBtn = textButton('Recall', 'hv-chip-accent', () => this.send({t: 'ask', question: 'What was I working on and listening to today?'}));
+            trow.add_child(this._recallBtn);
+            this.actor.add_child(trow);
             this.actor.add_child(this._bar());
             this._last = label('', 'hv-small');
             this._last.clutter_text.ellipsize = 3;
@@ -128,6 +138,13 @@ export class AgentsTile extends BentoTile {
             this._line.text = lead ? `${cap(lead.name)} working · ${fmtDur(lead.secs)}` : f.ollama_up ? `Ready · local${f.ollama_model ? ` (${f.ollama_model})` : ''}` : d ? `${cap(d.agent)} finished ${fmtAgo(d.ago)}` : 'Nothing running';
         if (this._line && this.slot === 'wide')
             this._line.style_class = 'hv-agent-name';
+        if (this._recall) {
+            const text = f.recall_busy ? 'Thinking…' : (f.recall || '');
+            this._recall.text = text;
+            this._recall.visible = !!text;
+            if (this._big) this._big.visible = !text;
+            if (this._recallBtn) this._recallBtn.visible = !!f.recall_ready && !f.recall_busy;
+        }
         if (this._last)
             this._last.text = d ? `${cap(d.agent)} finished ${fmtAgo(d.ago)} · took ${fmtDur(d.secs)}` : '';
     }
