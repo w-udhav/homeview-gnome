@@ -83,7 +83,8 @@ export class Companion {
                 }
             }
         }
-        const caption = f.offline ? 'Homeview isn’t running' : mode ? `${cap(mode)} mode` : (POSE_LABEL[f.pose] ?? '');
+        // A spoken line (it fades after a few seconds) beats the status caption.
+        const caption = f.offline ? 'Homeview isn’t running' : f.voice ? f.voice : mode ? `${cap(mode)} mode` : (POSE_LABEL[f.pose] ?? '');
         if (this._caption.text !== caption)
             this._caption.text = caption;
 

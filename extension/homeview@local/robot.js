@@ -18,7 +18,7 @@ export const POSE_LABEL = {
     watch: 'Watching something',
     read: 'Reading',
     social: 'Scrolling',
-    sideeye: 'Distracted?',
+    sideeye: 'Looking around',
     sleep: 'Napping',
     cheer: 'All done!',
     wave: 'Welcome back',

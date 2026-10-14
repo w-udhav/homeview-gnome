@@ -5,7 +5,7 @@ mod store;
 use chrono::{Local, Timelike};
 use hv_collectors::{llm, mpris, project, weather};
 use hv_core::config::{expand_home, socket_path};
-use hv_core::{Category, Classifier, Config, Engine, Event, Face, Mode, Source};
+use hv_core::{Category, Classifier, Config, Cue, Engine, Event, Face, Mode, Source};
 use memory::Memory;
 use server::{Frames, Input};
 use std::sync::Arc;
@@ -28,6 +28,9 @@ struct Brain {
     last_done_seen: f64,
     timer_done_seen: f64,
     blocks_seen: u64,
+    blocks_said: u64,
+    last_song_day: String,
+    late_night_day: String,
     start: Instant,
     last_tick: Instant,
     secs: u64,
@@ -113,6 +116,9 @@ impl Brain {
             last_done_seen: -1.0,
             timer_done_seen: 0.0,
             blocks_seen: 0,
+            blocks_said: 0,
+            last_song_day: String::new(),
+            late_night_day: String::new(),
             start: Instant::now(),
             last_tick: Instant::now(),
             secs: 0,
@@ -197,6 +203,28 @@ impl Brain {
         }
         if is_mode {
             save_mode(self.eng.ctx.mode);
+        }
+    }
+
+    /// Cues that come from the clock and the day, not from a single event.
+    fn small_talk(&mut self) {
+        let now = self.now();
+        let hour = Local::now().hour();
+        let day = today_str();
+        // The first song of the day.
+        if self.eng.ctx.playing && self.last_song_day != day {
+            self.last_song_day = day.clone();
+            self.eng.say(Cue::FirstSong, now);
+        }
+        // Gently, once a night, if you are still active in the small hours.
+        if (1..5).contains(&hour) && !self.eng.ctx.idle && self.late_night_day != day && self.secs > 30 {
+            self.late_night_day = day;
+            self.eng.say(Cue::LateNight, now);
+        }
+        let blocks = self.store.get("focus_blocks") as u64;
+        if blocks > self.blocks_said {
+            self.blocks_said = blocks;
+            self.eng.say(Cue::FocusBlock, now);
         }
     }
 
@@ -314,6 +342,8 @@ impl Brain {
             return;
         }
         self.refresh_notes();
+        let now = self.now();
+        self.eng.say(Cue::NoteSaved, now);
     }
 
     fn refresh_notes(&mut self) {
@@ -383,6 +413,7 @@ impl Brain {
 
     fn on_second(&mut self) {
         self.secs += 1;
+        self.small_talk();
         let now = Local::now();
         match self.store.roll_day(&today_str()) {
             Ok(true) => self.eng.ctx.tokens_today = self.store.get("tokens") as u64,

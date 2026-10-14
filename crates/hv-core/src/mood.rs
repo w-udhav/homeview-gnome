@@ -3,6 +3,7 @@ use crate::event::{Event, LlmState};
 use crate::mode::Mode;
 use crate::note::NoteInfo;
 use crate::timer::Timer;
+use crate::voice::{Cue, Voice};
 use crate::weather::{self, WeatherFrame};
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
@@ -142,6 +143,8 @@ pub struct Context {
     pub recall_busy: bool,
     /// A model is configured, so Recall can work.
     pub recall_ready: bool,
+    /// What the companion is saying and until when (engine time).
+    pub voice: Option<(String, f64)>,
 }
 
 impl Context {
@@ -165,6 +168,7 @@ pub struct Engine {
     pub cheer_until: f64,
     pub timer_done_until: f64,
     pub bounce: bool,
+    voice: Voice,
 }
 
 impl Engine {
@@ -184,6 +188,14 @@ impl Engine {
             cheer_until: 0.0,
             timer_done_until: 0.0,
             bounce: false,
+            voice: Voice::default(),
+        }
+    }
+
+    /// Let the companion speak, if the moment is right.
+    pub fn say(&mut self, cue: Cue, now: f64) {
+        if let Some(v) = self.voice.say(cue, now) {
+            self.ctx.voice = Some(v);
         }
     }
 
@@ -232,6 +244,10 @@ impl Engine {
             Event::Media { .. } | Event::Toggle { .. } => {}
             Event::Mode { mode } => self.ctx.mode = Mode::parse(mode),
             Event::Project { name, branch, commit, commit_ts, dirty, next, path } => {
+                let new_commit = self.ctx.project.as_ref().map(|p| p.path == *path && p.commit_ts != *commit_ts).unwrap_or(false);
+                if new_commit {
+                    self.say(Cue::Commit, now);
+                }
                 self.ctx.project = Some(ProjectInfo {
                     name: name.clone(),
                     branch: branch.clone(),
@@ -277,6 +293,7 @@ impl Engine {
                         self.mood.energy += 0.5;
                         self.mood.sleepiness -= 0.3;
                         self.wave_until = now + 2.5;
+                        self.say(Cue::BackFromIdle, now);
                     }
                 }
                 self.ctx.idle = *idle;
@@ -292,6 +309,9 @@ impl Engine {
                 LlmState::Finished => {
                     if let Some(since) = self.ctx.llm_busy.remove(agent) {
                         self.ctx.last_done = Some((agent.clone(), now - since, now));
+                        if now - since >= 30.0 {
+                            self.say(Cue::AiDone, now);
+                        }
                         if now - since >= 30.0 {
                             self.mood.joy += 0.6;
                             self.bounce = true;
@@ -340,6 +360,7 @@ impl Engine {
         }
         if self.ctx.timer.tick(dt as f32) {
             self.timer_done_until = now + 10.0;
+            self.say(Cue::TimerDone, now);
             self.cheer_until = now + 4.0;
             self.bounce = true;
             self.mood.joy += 0.4;
@@ -373,6 +394,20 @@ mod tests {
 
     fn focus(app: &str) -> Event {
         Event::Focus { app: app.into(), title: String::new() }
+    }
+
+    #[test]
+    fn the_companion_speaks_when_you_return_and_when_a_task_finishes() {
+        let mut e = engine();
+        e.apply(&Event::Idle { idle: true }, 0.0);
+        e.apply(&Event::Idle { idle: false }, 300.0);
+        let line = e.ctx.voice.as_ref().map(|v| v.0.clone()).unwrap_or_default();
+        assert!(["Welcome back.", "There you are."].contains(&line.as_str()), "{line}");
+        assert!(e.ctx.voice.is_some());
+        e.ctx.voice = None;
+        e.apply(&Event::Llm { agent: "claude".into(), state: LlmState::Started }, 310.0);
+        e.apply(&Event::Llm { agent: "claude".into(), state: LlmState::Finished }, 400.0);
+        assert!(e.ctx.voice.is_some());
     }
 
     #[test]

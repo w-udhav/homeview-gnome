@@ -90,6 +90,7 @@ pub struct Frame {
     pub recall: Option<String>,
     pub recall_busy: bool,
     pub recall_ready: bool,
+    pub voice: Option<String>,
     pub ollama_up: bool,
     pub ollama_model: String,
 }
@@ -358,6 +359,7 @@ impl Face {
             recall: eng.ctx.recall.clone(),
             recall_busy: eng.ctx.recall_busy,
             recall_ready: eng.ctx.recall_ready,
+            voice: eng.ctx.voice.as_ref().filter(|(_, until)| now < *until).map(|(t, _)| t.clone()),
             ollama_up: eng.ctx.ollama.0,
             ollama_model: eng.ctx.ollama.1.clone(),
             mode: eng.ctx.mode.map(Mode::as_str),
