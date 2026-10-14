@@ -39,6 +39,7 @@ pub struct Inputs {
     pub working: bool,
     pub idle: bool,
     pub weather: bool,
+    pub has_project: bool,
     pub mode: Option<Mode>,
     /// A game is the focused window right now.
     pub playing_game: bool,
@@ -50,7 +51,7 @@ pub struct Inputs {
 fn supports(id: &str, slot: Slot) -> bool {
     use Slot::*;
     match id {
-        "now_playing" | "timer" | "ai" | "focus" => matches!(slot, Hero | Tall | Square | Wide),
+        "now_playing" | "timer" | "assistant" | "project" => matches!(slot, Hero | Tall | Square | Wide),
         "day" => matches!(slot, Hero | Tall | Wide),
         "weather" => matches!(slot, Square | Wide),
         "play" => matches!(slot, Hero | Tall | Square | Wide),
@@ -65,7 +66,7 @@ const MODE_BOOST: u32 = 150;
 fn mode_tiles(m: Mode) -> &'static [&'static str] {
     match m {
         Mode::Listen => &["now_playing"],
-        Mode::Build => &["focus", "ai"],
+        Mode::Build => &["project", "assistant"],
         Mode::Think => &["day"],
         Mode::Play => &["play", "now_playing"],
     }
@@ -75,10 +76,12 @@ fn mode_tiles(m: Mode) -> &'static [&'static str] {
 pub fn scores(i: &Inputs) -> Vec<(&'static str, u32)> {
     let mut v = vec![
         ("timer", if i.timer_active { 400 } else { 22 }),
-        ("ai", if i.ai_busy { 85 } else if i.tokens_today { 35 } else { 20 }),
-        ("focus", if i.working { 70 } else { 24 }),
+        ("assistant", if i.ai_busy { 85 } else if i.tokens_today { 35 } else { 20 }),
         ("day", if i.idle { 75 } else { 50 }),
     ];
+    if i.has_project {
+        v.push(("project", if i.working { 80 } else { 40 }));
+    }
     if i.has_track {
         v.push(("now_playing", if i.playing { 90 } else { 45 }));
     }
@@ -126,11 +129,11 @@ mod tests {
 
     #[test]
     fn music_beats_working() {
-        let l = rank(&Inputs { playing: true, has_track: true, working: true, ai_busy: true, ..Default::default() });
+        let l = rank(&Inputs { playing: true, has_track: true, working: true, ai_busy: true, has_project: true, ..Default::default() });
         assert_eq!(l[0], Placed { id: "now_playing", slot: Slot::Hero });
-        assert_eq!(l[1].id, "ai");
+        assert_eq!(l[1].id, "assistant");
         assert_eq!(l[1].slot, Slot::Tall);
-        assert_eq!(l[2].id, "focus");
+        assert_eq!(l[2].id, "project");
     }
 
     #[test]
@@ -141,16 +144,16 @@ mod tests {
     }
 
     #[test]
-    fn working_without_music_leads_with_ai_then_focus() {
-        let l = rank(&Inputs { working: true, ai_busy: true, ..Default::default() });
-        assert_eq!(l[0].id, "ai");
-        assert_eq!(l[1].id, "focus");
+    fn working_without_music_leads_with_the_assistant_then_the_project() {
+        let l = rank(&Inputs { working: true, ai_busy: true, has_project: true, ..Default::default() });
+        assert_eq!(l[0].id, "assistant");
+        assert_eq!(l[1].id, "project");
     }
 
     #[test]
-    fn working_alone_leads_with_focus() {
-        let l = rank(&Inputs { working: true, ..Default::default() });
-        assert_eq!(l[0], Placed { id: "focus", slot: Slot::Hero });
+    fn working_alone_leads_with_the_project() {
+        let l = rank(&Inputs { working: true, has_project: true, ..Default::default() });
+        assert_eq!(l[0], Placed { id: "project", slot: Slot::Hero });
     }
 
     #[test]
@@ -172,7 +175,7 @@ mod tests {
 
     #[test]
     fn no_component_is_placed_twice_and_toggles_last() {
-        let l = rank(&Inputs { playing: true, has_track: true, working: true, ai_busy: true, weather: true, timer_active: true, ..Default::default() });
+        let l = rank(&Inputs { playing: true, has_track: true, working: true, ai_busy: true, weather: true, timer_active: true, has_project: true, ..Default::default() });
         let mut ids: Vec<_> = l.iter().map(|p| p.id).collect();
         let n = ids.len();
         ids.sort();
@@ -184,11 +187,11 @@ mod tests {
 
     #[test]
     fn each_mode_leads_with_its_tile() {
-        let base = Inputs { playing: true, has_track: true, working: true, ai_busy: true, play_today: true, ..Default::default() };
+        let base = Inputs { playing: true, has_track: true, working: true, ai_busy: true, play_today: true, has_project: true, ..Default::default() };
         let hero = |mode| rank(&Inputs { mode: Some(mode), ..base.clone() })[0].id;
         assert_eq!(hero(Mode::Listen), "now_playing");
         assert_eq!(hero(Mode::Think), "day");
-        assert!(["focus", "ai"].contains(&hero(Mode::Build)));
+        assert!(["project", "assistant"].contains(&hero(Mode::Build)));
         assert!(["play", "now_playing"].contains(&hero(Mode::Play)));
     }
 
@@ -200,9 +203,9 @@ mod tests {
 
     #[test]
     fn auto_mode_matches_context() {
-        let i = Inputs { working: true, ..Default::default() };
-        assert_eq!(rank(&i)[0].id, "focus");
-        assert_eq!(rank(&Inputs { mode: None, ..i }).first().map(|p| p.id), Some("focus"));
+        let i = Inputs { working: true, has_project: true, ..Default::default() };
+        assert_eq!(rank(&i)[0].id, "project");
+        assert_eq!(rank(&Inputs { mode: None, ..i }).first().map(|p| p.id), Some("project"));
     }
 
     #[test]
@@ -219,6 +222,7 @@ mod tests {
                 weather: bits & 128 != 0,
                 playing_game: bits & 256 != 0,
                 play_today: bits & 256 != 0,
+                has_project: bits & 32 != 0,
                 mode: None,
             };
             for p in rank(&i) {

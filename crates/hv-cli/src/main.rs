@@ -50,6 +50,7 @@ fn usage() -> ! {
   hv media <play|next|prev|seek <secs>>
   hv source <mpris|focus|browser|llm|ollama> <on|off>
   hv mode <listen|build|think|play|auto>
+  hv open             open the current project in your editor ([projects] editor)
   hv hide | show | toggle
   hv say <text>
   hv today            print today's summary (JSON)
@@ -174,6 +175,9 @@ fn main() {
         }
         Some("source") if args.len() >= 3 => {
             send_line(&json!({"t": "toggle", "source": args[1], "on": args[2] == "on"}));
+        }
+        Some("open") => {
+            send_line(&json!({"t": "open_project"}));
         }
         Some("mode") if args.len() >= 2 => {
             send_line(&json!({"t": "mode", "mode": args[1]}));

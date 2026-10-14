@@ -34,3 +34,10 @@ enabled = false
 lat = 0.0
 lon = 0.0
 units = "metric"     # or "imperial"
+
+# The project tile follows your newest Claude Code session (its working
+# directory), then reads branch, last commit and changed files with git.
+[projects]
+enabled = true
+pinned = ""          # always use this directory instead, e.g. "~/code/homeview"
+editor = ""          # program for "Open in editor", e.g. "code" or "zed"

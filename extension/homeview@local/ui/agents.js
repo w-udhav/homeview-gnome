@@ -6,7 +6,7 @@ import {BentoTile, cap, compact, fmtAgo, fmtDur, label} from './widgets.js';
 
 export class AgentsTile extends BentoTile {
     constructor(opts) {
-        super('ai', opts);
+        super('assistant', opts);
         this._frac = 0;
         this._tokens = 0;
         this._goal = 0;
@@ -58,7 +58,7 @@ export class AgentsTile extends BentoTile {
         this._rowsBox = this._barW = this._barFill = this._big = this._cap = this._headline = this._total = this._last = this._line = null;
 
         if (slot === 'hero') {
-            this.actor.add_child(label('AI activity', 'hv-tile-label'));
+            this.actor.add_child(label('Assistant', 'hv-tile-label'));
             this._headline = label('', 'hv-hero-line');
             this.actor.add_child(this._headline);
             this._big = label('', 'hv-big-num');
@@ -70,7 +70,7 @@ export class AgentsTile extends BentoTile {
             this._last.clutter_text.ellipsize = 3;
             this.actor.add_child(this._last);
         } else if (slot === 'tall') {
-            this.actor.add_child(label('AI activity', 'hv-tile-label'));
+            this.actor.add_child(label('Assistant', 'hv-tile-label'));
             this.actor.add_child(this._rows());
             this._line = label('', 'hv-small');
             this._line.clutter_text.ellipsize = 3;
@@ -80,7 +80,7 @@ export class AgentsTile extends BentoTile {
             this._total.clutter_text.ellipsize = 3;
             this.actor.add_child(this._total);
         } else if (slot === 'wide') {
-            this.actor.add_child(label('AI activity', 'hv-tile-label'));
+            this.actor.add_child(label('Assistant', 'hv-tile-label'));
             this._line = label('', 'hv-agent-name');
             this._line.clutter_text.ellipsize = 3;
             this.actor.add_child(this._line);
@@ -88,7 +88,7 @@ export class AgentsTile extends BentoTile {
             this._total = label('', 'hv-small');
             this.actor.add_child(this._total);
         } else { // square
-            this.actor.add_child(label('AI', 'hv-tile-label'));
+            this.actor.add_child(label('Assistant', 'hv-tile-label'));
             this._headline = label('', 'hv-agent-name');
             this._headline.clutter_text.ellipsize = 3;
             this.actor.add_child(this._headline);
@@ -117,15 +117,15 @@ export class AgentsTile extends BentoTile {
             }
         }
         if (this._headline && this.slot === 'hero')
-            this._headline.text = lead ? `${cap(lead.name)} is working` : used.length ? 'All quiet' : 'No AI activity yet';
+            this._headline.text = lead ? `${cap(lead.name)} is working` : f.ollama_up ? 'Ready · local' : used.length ? 'All quiet' : 'Nothing running';
         if (this._big)
             this._big.text = lead ? fmtDur(lead.secs) : d ? fmtDur(d.secs) : '—';
         if (this._headline && this.slot === 'square')
-            this._headline.text = lead ? `${cap(lead.name)}` : 'Idle';
+            this._headline.text = lead ? `${cap(lead.name)}` : f.ollama_up ? 'Ready' : 'Idle';
         if (this._cap)
-            this._cap.text = lead ? `Working · ${fmtDur(lead.secs)}` : d ? `Done ${fmtAgo(d.ago)}` : 'No activity';
+            this._cap.text = lead ? `Working · ${fmtDur(lead.secs)}` : f.ollama_up ? `Local${f.ollama_model ? ` · ${f.ollama_model}` : ''}` : d ? `Done ${fmtAgo(d.ago)}` : 'No activity';
         if (this._line)
-            this._line.text = lead ? `${cap(lead.name)} working · ${fmtDur(lead.secs)}` : d ? `${cap(d.agent)} finished ${fmtAgo(d.ago)}` : 'No AI activity yet';
+            this._line.text = lead ? `${cap(lead.name)} working · ${fmtDur(lead.secs)}` : f.ollama_up ? `Ready · local${f.ollama_model ? ` (${f.ollama_model})` : ''}` : d ? `${cap(d.agent)} finished ${fmtAgo(d.ago)}` : 'Nothing running';
         if (this._line && this.slot === 'wide')
             this._line.style_class = 'hv-agent-name';
         if (this._last)

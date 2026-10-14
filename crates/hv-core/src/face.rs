@@ -1,7 +1,7 @@
 use crate::config::Sources;
 use crate::layout::{self, Inputs, Placed};
 use crate::mode::{self, Mode};
-use crate::mood::{Category, Engine, Mood};
+use crate::mood::{Category, Engine, Mood, ProjectInfo};
 use crate::timer::Timer;
 use crate::weather::WeatherFrame;
 use serde::Serialize;
@@ -81,6 +81,11 @@ pub struct Frame {
     pub layout: Vec<Placed>,
     pub mode: Option<&'static str>,
     pub mode_suggestion: Option<&'static str>,
+    pub project: Option<ProjectInfo>,
+    /// An editor is configured, so "Open" can do something.
+    pub editor: bool,
+    pub ollama_up: bool,
+    pub ollama_model: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -327,10 +332,15 @@ impl Face {
                 working: eng.ctx.category() == Category::Work && !eng.ctx.idle,
                 idle: eng.ctx.idle,
                 weather: eng.ctx.weather.is_some(),
+                has_project: eng.ctx.project.is_some(),
                 mode: eng.ctx.mode,
                 playing_game: eng.ctx.category() == Category::Play && !eng.ctx.idle,
                 play_today: eng.ctx.play_secs > 0.0,
             }),
+            project: eng.ctx.project.clone(),
+            editor: false,
+            ollama_up: eng.ctx.ollama.0,
+            ollama_model: eng.ctx.ollama.1.clone(),
             mode: eng.ctx.mode.map(Mode::as_str),
             mode_suggestion: mode::suggest(eng.ctx.mode, eng.ctx.category(), eng.ctx.idle, eng.ctx.playing).map(Mode::as_str),
             food: if goal == 0 { 0.0 } else { (eng.ctx.tokens_today as f32 / goal as f32).min(1.0) },

@@ -59,6 +59,18 @@ impl Classifier {
     }
 }
 
+/// The project you are in, as the daemon last saw it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProjectInfo {
+    pub name: String,
+    pub branch: String,
+    pub commit: String,
+    pub commit_ts: i64,
+    pub dirty: u32,
+    pub next: String,
+    pub path: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Mood {
     pub energy: f32,
@@ -116,6 +128,9 @@ pub struct Context {
     pub mode: Option<Mode>,
     /// Seconds spent in games today (aggregate, set by the daemon).
     pub play_secs: f64,
+    pub project: Option<ProjectInfo>,
+    /// (a local Ollama answers, loaded model)
+    pub ollama: (bool, String),
 }
 
 impl Context {
@@ -205,6 +220,19 @@ impl Engine {
             // Commands for other parts of the daemon; nothing to learn here.
             Event::Media { .. } | Event::Toggle { .. } => {}
             Event::Mode { mode } => self.ctx.mode = Mode::parse(mode),
+            Event::Project { name, branch, commit, commit_ts, dirty, next, path } => {
+                self.ctx.project = Some(ProjectInfo {
+                    name: name.clone(),
+                    branch: branch.clone(),
+                    commit: commit.clone(),
+                    commit_ts: *commit_ts,
+                    dirty: *dirty,
+                    next: next.clone(),
+                    path: path.clone(),
+                });
+            }
+            Event::Ollama { up, model } => self.ctx.ollama = (*up, model.clone()),
+            Event::OpenProject => {}
             Event::Timer { action, secs } => self.ctx.timer.apply(action, *secs),
             Event::Weather { temp, code, hi, lo } => {
                 self.ctx.weather = Some(weather::frame(*temp, *code, *hi, *lo));
@@ -334,6 +362,15 @@ mod tests {
 
     fn focus(app: &str) -> Event {
         Event::Focus { app: app.into(), title: String::new() }
+    }
+
+    #[test]
+    fn project_and_ollama_are_remembered() {
+        let mut e = engine();
+        e.apply(&Event::Project { name: "homeview".into(), branch: "main".into(), commit: "x".into(), commit_ts: 5, dirty: 2, next: "ship".into(), path: "/p".into() }, 0.0);
+        assert_eq!(e.ctx.project.as_ref().unwrap().dirty, 2);
+        e.apply(&Event::Ollama { up: true, model: "llama3".into() }, 1.0);
+        assert_eq!(e.ctx.ollama, (true, "llama3".to_string()));
     }
 
     #[test]

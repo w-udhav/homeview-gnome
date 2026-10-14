@@ -10,10 +10,10 @@ import St from 'gi://St';
 import {drawFace, OFFLINE_FRAME} from './face.js';
 import {AgentsTile} from './ui/agents.js';
 import {DayTile} from './ui/day.js';
-import {FocusTile} from './ui/focus.js';
 import {Companion} from './ui/companion.js';
 import {NowPlaying} from './ui/now_playing.js';
 import {PlayTile} from './ui/play.js';
+import {ProjectTile} from './ui/project.js';
 import {TimerTile} from './ui/timer.js';
 import {Toggles} from './ui/toggles.js';
 import {WeatherTile} from './ui/weather.js';
@@ -28,8 +28,8 @@ export {destroyArt} from './ui/art.js';
 const DEFAULT_LAYOUT = [
     {id: 'day', slot: 'hero'},
     {id: 'timer', slot: 'tall'},
-    {id: 'ai', slot: 'square'},
-    {id: 'focus', slot: 'square'},
+    {id: 'assistant', slot: 'square'},
+    {id: 'project', slot: 'square'},
     {id: 'toggles', slot: 'strip'},
 ];
 
@@ -61,8 +61,8 @@ export class Card {
         this.tiles = {
             now_playing: new NowPlaying(opts),
             timer: new TimerTile(opts),
-            ai: new AgentsTile(opts),
-            focus: new FocusTile(opts),
+            assistant: new AgentsTile(opts),
+            project: new ProjectTile(opts),
             day: new DayTile(opts),
             weather: new WeatherTile(opts),
             play: new PlayTile(opts),

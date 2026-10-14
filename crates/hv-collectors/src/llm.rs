@@ -142,14 +142,29 @@ pub async fn tail_sessions(tx: Sender<Event>, claude_dir: PathBuf, codex_dir: Pa
 
 pub async fn poll_ollama(tx: Sender<Event>, host: String) {
     let mut loaded = false;
+    let mut last: Option<(bool, String)> = None;
     loop {
-        let now_loaded = match http::request(&host, "GET", "/api/ps", None).await {
-            Ok(body) => serde_json::from_str::<Value>(&body)
-                .ok()
-                .and_then(|v| v.get("models").and_then(Value::as_array).map(|a| !a.is_empty()))
-                .unwrap_or(false),
-            Err(_) => false,
+        let (up, model, now_loaded) = match http::request(&host, "GET", "/api/ps", None).await {
+            Ok(body) => {
+                let models = serde_json::from_str::<Value>(&body)
+                    .ok()
+                    .and_then(|v| v.get("models").and_then(Value::as_array).cloned())
+                    .unwrap_or_default();
+                let name = models
+                    .first()
+                    .and_then(|m| m.get("name").and_then(Value::as_str))
+                    .unwrap_or_default()
+                    .to_string();
+                (true, name, !models.is_empty())
+            }
+            Err(_) => (false, String::new(), false),
         };
+        if last.as_ref() != Some(&(up, model.clone())) {
+            last = Some((up, model.clone()));
+            if tx.send(Event::Ollama { up, model }).await.is_err() {
+                return;
+            }
+        }
         if now_loaded != loaded {
             loaded = now_loaded;
             let state = if loaded { LlmState::Started } else { LlmState::Finished };

@@ -2,7 +2,7 @@ mod server;
 mod store;
 
 use chrono::{Local, Timelike};
-use hv_collectors::{llm, mpris, weather};
+use hv_collectors::{llm, mpris, project, weather};
 use hv_core::config::{expand_home, socket_path};
 use hv_core::{Category, Classifier, Config, Engine, Event, Face, Mode, Source};
 use server::{Frames, Input};
@@ -128,6 +128,10 @@ impl Brain {
                 self.set_source(source, *on);
                 return;
             }
+            Event::OpenProject => {
+                self.open_project();
+                return;
+            }
             _ => {}
         }
         if let Event::Tokens { count, .. } = &ev {
@@ -138,6 +142,21 @@ impl Brain {
         self.eng.apply(&ev, now);
         if is_mode {
             save_mode(self.eng.ctx.mode);
+        }
+    }
+
+    /// Open the current project in the configured editor (no shell involved).
+    fn open_project(&self) {
+        let Some(p) = &self.eng.ctx.project else { return };
+        let mut parts = self.cfg.projects.editor.split_whitespace();
+        let Some(program) = parts.next() else {
+            eprintln!("open: set [projects] editor in config.toml");
+            return;
+        };
+        let mut cmd = std::process::Command::new(program);
+        cmd.args(parts).arg(&p.path).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        if let Err(e) = cmd.spawn() {
+            eprintln!("open: could not start {program}: {e}");
         }
     }
 
@@ -177,6 +196,7 @@ impl Brain {
             let mut f = self.face.frame(&self.eng, self.cfg.llm.daily_token_goal, now);
             f.sources = self.cfg.sources.clone();
             f.focus_secs = self.work_streak as f32;
+            f.editor = !self.cfg.projects.editor.trim().is_empty();
             if let Ok(s) = serde_json::to_string(&f) {
                 let _ = frames.send(Arc::new(s));
             }
@@ -322,6 +342,7 @@ async fn main() {
     tokio::spawn(llm::tail_sessions(ev_tx.clone(), expand_home(&cfg.llm.claude_dir), expand_home(&cfg.llm.codex_dir)));
     tokio::spawn(llm::poll_ollama(ev_tx.clone(), cfg.ollama.host.clone()));
     tokio::spawn(weather::run(ev_tx.clone()));
+    tokio::spawn(project::run(ev_tx.clone()));
 
     let mut brain = Brain::new(cfg, store, tx.clone(), media_tx);
     let mut tick = tokio::time::interval(TICK);

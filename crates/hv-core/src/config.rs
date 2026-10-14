@@ -100,12 +100,29 @@ impl Default for Weather {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Projects {
+    pub enabled: bool,
+    /// A directory to always treat as the current project (overrides detection).
+    pub pinned: String,
+    /// Program used by "Open in editor", e.g. "code" or "zed".
+    pub editor: String,
+}
+
+impl Default for Projects {
+    fn default() -> Self {
+        Self { enabled: true, pinned: String::new(), editor: String::new() }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Config {
     pub sources: Sources,
     pub categories: Categories,
     pub llm: Llm,
     pub ollama: Ollama,
     pub weather: Weather,
+    pub projects: Projects,
 }
 
 impl Default for Config {
@@ -116,6 +133,7 @@ impl Default for Config {
             llm: Llm::default(),
             ollama: Ollama::default(),
             weather: Weather::default(),
+            projects: Projects::default(),
         }
     }
 }

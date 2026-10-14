@@ -34,6 +34,12 @@ pub enum Event {
     Weather { temp: f32, code: u32, hi: f32, lo: f32 },
     /// Pick a mode (listen, build, think, play) or "auto" to clear it.
     Mode { mode: String },
+    /// The project you are working in, from the newest Claude Code session and git.
+    Project { name: String, branch: String, commit: String, commit_ts: i64, dirty: u32, next: String, path: String },
+    /// Open the current project in the configured editor.
+    OpenProject,
+    /// Whether a local Ollama answers, and which model is loaded.
+    Ollama { up: bool, model: String },
     Playback { playing: bool },
     Focus { app: String, #[serde(default)] title: String },
     Idle { idle: bool },
@@ -61,7 +67,10 @@ impl Event {
             | Event::Timer { .. }
             | Event::Toggle { .. }
             | Event::Weather { .. }
-            | Event::Mode { .. } => Source::Always,
+            | Event::Mode { .. }
+            | Event::Project { .. }
+            | Event::OpenProject
+            | Event::Ollama { .. } => Source::Always,
         }
     }
 }
